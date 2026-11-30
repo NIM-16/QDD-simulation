@@ -1,0 +1,3694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FOC 控制流程仿真</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --panel: #ffffff;
+      --line: #e4eaf1;
+      --text: #1b2433;
+      --muted: #6b7a8d;
+      --a: #3b6ff0;
+      --b: #1a9b6c;
+      --c: #d8891a;
+      --d: #e11d48;
+      --q: #6d28d9;
+      --grid: #e7edf4;
+      --accent: #3b6ff0;
+      --card-shadow: 0 10px 28px rgba(27, 36, 51, 0.06);
+      --meas: #3b6ff0;
+      --xf: #1a9b94;
+      --pi: #2a9a64;
+      --mod: #c47a2c;
+      --plant: #5a6b84;
+      --wire: #93a4b8;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #f3f5f9; color: var(--text); }
+    body {
+      font: 13px/1.45 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .wrap {
+      width: 100%;
+      height: 100vh;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sl-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 18px 28px;
+      flex-wrap: wrap;
+      padding: 16px 28px;
+      background: #fff;
+      border-bottom: 1px solid #e8eef5;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.8);
+    }
+    .sl-brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 168px;
+    }
+    .sl-brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: #152033;
+    }
+    .sl-brand .sub {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover { border-color: #b8c0cc; }
+    button.on { background: #152033; color: #fff; border-color: #152033; }
+
+    .modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin: 0;
+      align-items: center;
+      padding: 4px;
+      background: #eef2f7;
+      border: none;
+      border-radius: 14px;
+    }
+    .modes .mode {
+      border-radius: 11px;
+      padding: 7px 14px;
+      border-color: transparent;
+      background: transparent;
+      color: #64758a;
+      font-weight: 600;
+    }
+    .modes .mode:hover {
+      color: var(--text);
+      border-color: transparent;
+      background: rgba(255,255,255,0.55);
+    }
+    .modes .mode.on {
+      background: #fff;
+      border-color: transparent;
+      color: #2b5de8;
+      box-shadow: 0 2px 8px rgba(27, 36, 51, 0.08);
+    }
+    .modes .hint {
+      display: none;
+    }
+    .sl-hint {
+      margin-left: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .sl-run {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+    .sl-run button {
+      border-radius: 10px;
+      padding: 7px 16px;
+      font-weight: 700;
+    }
+    .sl-run #btnFlowPlay.on {
+      background: #2a9a64;
+      border-color: #2a9a64;
+      color: #fff;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(160px, 1fr));
+      gap: 8px 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--card-shadow);
+    }
+    label.ctrl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 8px;
+      align-items: center;
+    }
+    label.ctrl.hidden { display: none; }
+    label.ctrl .name { color: var(--muted); font-size: 12px; }
+    label.ctrl input[type="number"] {
+      width: 88px;
+      box-sizing: border-box;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text);
+      background: #fff;
+      text-align: right;
+    }
+    label.ctrl input[type="number"]:focus {
+      outline: none;
+      border-color: #94a3b8;
+    }
+    input[type="range"] {
+      grid-column: 1 / -1;
+      width: 100%;
+      margin: 0;
+      accent-color: #374151;
+    }
+
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      margin-bottom: 14px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+    .status b { color: var(--text); font-weight: 500; }
+
+    .sl-workspace {
+      flex: 1 1 auto;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sl-lib {
+      width: 176px;
+      flex-shrink: 0;
+      background: #fbfcfe;
+      border-right: 1px solid #e8eef5;
+      padding: 20px 14px 24px;
+      overflow: auto;
+    }
+    .sl-lib h3 {
+      margin: 0 0 14px;
+      padding: 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #152033;
+    }
+    .sl-lib-group {
+      margin: 16px 6px 7px;
+      font-size: 11px;
+      font-weight: 650;
+      color: #8b9aab;
+    }
+    button.sl-lib-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 0 0 6px;
+      padding: 8px 10px 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #e8eef5;
+      background: #fff;
+      font-size: 12px;
+      box-shadow: 0 1px 2px rgba(27, 36, 51, 0.03);
+      color: var(--text);
+    }
+    .sl-lib-item.t-meas { box-shadow: inset 3px 0 0 var(--meas), 0 1px 2px rgba(27, 36, 51, 0.03); }
+    .sl-lib-item.t-xf { box-shadow: inset 3px 0 0 var(--xf), 0 1px 2px rgba(27, 36, 51, 0.03); }
+    .sl-lib-item.t-pi { box-shadow: inset 3px 0 0 var(--pi), 0 1px 2px rgba(27, 36, 51, 0.03); }
+    .sl-lib-item.t-mod { box-shadow: inset 3px 0 0 var(--mod), 0 1px 2px rgba(27, 36, 51, 0.03); }
+    .sl-lib-item.t-plant { box-shadow: inset 3px 0 0 var(--plant), 0 1px 2px rgba(27, 36, 51, 0.03); }
+    .sl-lib-item:hover {
+      border-color: #d5e0ec;
+      background: #fff;
+      transform: translateY(-1px);
+    }
+
+    .sl-params {
+      width: 300px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: #fbfcfe;
+      border-left: 1px solid #e8eef5;
+      padding: 12px 12px 16px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .sl-flow-motor {
+      flex: 0 0 auto;
+      margin: 0 0 12px;
+    }
+    .sl-flow-motor-card {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 1px solid #e3ebf4;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: inset 0 3px 0 var(--plant), 0 6px 16px rgba(27, 36, 51, 0.05);
+      text-align: left;
+      cursor: pointer;
+    }
+    .sl-flow-motor-card:hover { border-color: #c9d8ea; }
+    .sl-flow-motor-card .cap {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 10px 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .sl-flow-motor-card .cap strong {
+      color: #152033;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .sl-flow-motor-card .cap .map {
+      display: none;
+    }
+    aside.sl-params .sl-flow-motor canvas.motor.body.live.flow {
+      display: block;
+      width: 100%;
+      height: 188px;
+      max-height: 188px;
+      background: #cfd6df;
+    }
+    .sl-flow-motor-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px 10px;
+      padding: 8px 10px 9px;
+      border-top: 1px solid #e8eef5;
+      background: #fbfcfe;
+      color: var(--muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sl-flow-motor-stats span {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .sl-flow-motor-stats b { color: var(--text); font-weight: 700; }
+    .sl-params-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding-right: 2px;
+      background: #fbfcfe;
+    }
+    .sl-params label.ctrl {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 72px;
+      gap: 4px 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .sl-params label.ctrl.hidden { display: none; }
+    .sl-params label.ctrl .name {
+      min-width: 0;
+      line-height: 1.35;
+      overflow-wrap: break-word;
+    }
+    .sl-params label.ctrl input[type="number"] {
+      width: 72px;
+      max-width: 100%;
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .sl-params label.ctrl input[type="range"] {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    .sl-params h3 {
+      margin: 0 0 14px;
+      padding: 0 4px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #152033;
+    }
+    .param-group {
+      margin: 0 0 14px;
+      padding: 12px 12px 10px;
+      border: 1px solid #e8eef5;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .param-group.hidden { display: none; }
+    .param-group h4 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #152033;
+    }
+    .param-group.t-pi { box-shadow: inset 3px 0 0 var(--pi); }
+    .param-group.t-mod { box-shadow: inset 3px 0 0 var(--mod); }
+    .param-group.t-plant { box-shadow: inset 3px 0 0 var(--plant); }
+    .sl-params label.ctrl:last-child { margin-bottom: 0; }
+    .sl-workspace:has(.n4:hover) .param-group[data-group="pi"],
+    .sl-workspace:has(.n7:hover) .param-group[data-group="pwm"],
+    .sl-workspace:has(.n8:hover) .param-group[data-group="feedback"] {
+      border-color: #c9d8ea;
+      background: #f8fbff;
+    }
+
+    .sl-canvas {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      background-color: #eef2f7;
+      background-image: radial-gradient(#d3dce8 1px, transparent 1.15px);
+      background-size: 20px 20px;
+    }
+    .sl-board {
+      position: relative;
+      margin: 0 auto;
+      padding: 18px 24px 28px;
+      max-width: 1120px;
+      min-width: 0;
+      min-height: 0;
+    }
+    .sl-board-meta {
+      margin: 0 0 22px;
+      color: #8b9aab;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .sl-wires {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .sl-stage {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: auto 40px auto;
+      grid-template-areas:
+        "n1 n2 n3 n4"
+        ".  .  .  ."
+        "n8 n7 n6 n5";
+      gap: 0 28px;
+      min-width: 0;
+      align-items: start;
+    }
+    .ctrl-stack {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 12px;
+      width: 100%;
+    }
+    .ctrl-stack .sl-block {
+      min-height: 118px;
+      width: 100%;
+    }
+    .ctrl-stack .sl-block.hidden { display: none; }
+    .ctrl-stack.cascade {
+      gap: 8px;
+    }
+    .ctrl-stack.cascade .sl-block {
+      min-height: 74px;
+      padding: 8px 12px 8px 12px;
+    }
+    .ctrl-stack.cascade .sl-hd { margin: 0 0 5px; }
+    .ctrl-stack.cascade .io { margin-bottom: 4px; }
+    button.sl-block {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      min-width: 0;
+      min-height: 118px;
+      padding: 14px 14px 16px 16px;
+      border: 1px solid #e3ebf4;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 10px 28px rgba(27, 36, 51, 0.06);
+      text-align: left;
+      cursor: pointer;
+    }
+    .sl-block:hover { border-color: #c9d8ea; }
+    .sl-block.t-meas:hover { box-shadow: inset 0 3px 0 var(--meas), 0 14px 32px rgba(59, 111, 240, 0.10); }
+    .sl-block.t-xf:hover { box-shadow: inset 0 3px 0 var(--xf), 0 14px 32px rgba(26, 155, 148, 0.10); }
+    .sl-block.t-pi:hover { box-shadow: inset 0 3px 0 var(--pi), 0 14px 32px rgba(42, 154, 100, 0.10); }
+    .sl-block.t-mod:hover { box-shadow: inset 0 3px 0 var(--mod), 0 14px 32px rgba(196, 122, 44, 0.10); }
+    .sl-block.t-plant:hover { box-shadow: inset 0 3px 0 var(--plant), 0 14px 32px rgba(90, 107, 132, 0.10); }
+    .sl-block.on {
+      border-color: #9bb8f0;
+      box-shadow: 0 0 0 3px rgba(59, 111, 240, 0.14), 0 12px 28px rgba(27, 36, 51, 0.08);
+    }
+    .sl-block.t-meas { box-shadow: inset 0 3px 0 var(--meas), 0 10px 28px rgba(27, 36, 51, 0.06); }
+    .sl-block.t-xf { box-shadow: inset 0 3px 0 var(--xf), 0 10px 28px rgba(27, 36, 51, 0.06); }
+    .sl-block.t-pi { box-shadow: inset 0 3px 0 var(--pi), 0 10px 28px rgba(27, 36, 51, 0.06); }
+    .sl-block.t-mod { box-shadow: inset 0 3px 0 var(--mod), 0 10px 28px rgba(27, 36, 51, 0.06); }
+    .sl-block.t-plant { box-shadow: inset 0 3px 0 var(--plant), 0 10px 28px rgba(27, 36, 51, 0.06); }
+    .sl-block.t-meas.on { box-shadow: inset 0 3px 0 var(--meas), 0 0 0 3px rgba(59, 111, 240, 0.14); }
+    .sl-block.t-xf.on { box-shadow: inset 0 3px 0 var(--xf), 0 0 0 3px rgba(26, 155, 148, 0.16); }
+    .sl-block.t-pi.on { box-shadow: inset 0 3px 0 var(--pi), 0 0 0 3px rgba(42, 154, 100, 0.16); }
+    .sl-block.t-mod.on { box-shadow: inset 0 3px 0 var(--mod), 0 0 0 3px rgba(196, 122, 44, 0.16); }
+    .sl-block.t-plant.on { box-shadow: inset 0 3px 0 var(--plant), 0 0 0 3px rgba(90, 107, 132, 0.16); }
+    .sl-top {
+      display: block;
+      margin: 2px 0 10px;
+      padding-right: 40px;
+    }
+    .sl-block .sl-hd {
+      display: inline-block;
+      align-self: flex-start;
+      margin: 2px 0 10px;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      border-radius: 999px;
+      background: #f1f4f8;
+      border-bottom: none;
+      white-space: nowrap;
+    }
+    .sl-top .sl-hd { margin: 0; }
+    .tune {
+      position: absolute;
+      top: 12px;
+      right: 10px;
+      z-index: 2;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e8f7ef;
+      color: var(--pi);
+    }
+    .t-mod .tune { background: #fbf3e8; color: var(--mod); }
+    .t-plant .tune { background: #eef1f6; color: var(--plant); }
+    .sl-block.t-meas .sl-hd { background: #edf2ff; color: var(--meas); }
+    .sl-block.t-xf .sl-hd { background: #e7f7f6; color: var(--xf); }
+    .sl-block.t-pi .sl-hd { background: #e8f7ef; color: var(--pi); }
+    .sl-block.t-mod .sl-hd { background: #fbf3e8; color: var(--mod); }
+    .sl-block.t-plant .sl-hd { background: #eef1f6; color: var(--plant); }
+    .sl-block .ttl {
+      display: block;
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0 0 4px;
+      letter-spacing: -0.03em;
+      color: #152033;
+    }
+    .sl-block .io {
+      display: block;
+      font-size: 11px;
+      color: #8b9aab;
+      margin-bottom: 10px;
+    }
+    .sl-block .live {
+      display: inline-block;
+      align-self: flex-start;
+      margin-top: auto;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: #edf2ff;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--meas);
+      font-weight: 700;
+    }
+    .sl-block.t-xf .live { background: #e7f7f6; color: var(--xf); }
+    .sl-block.t-pi .live { background: #e8f7ef; color: var(--pi); }
+    .sl-block.t-mod .live { background: #fbf3e8; color: var(--mod); }
+    .sl-block.t-plant .live { background: #eef1f6; color: var(--plant); }
+    .sl-block .idx { display: none; }
+    .port {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #fff;
+      border: 2px solid var(--wire);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.9);
+      z-index: 3;
+    }
+    .port.in { left: 0; top: 52%; }
+    .port.out { left: 100%; top: 52%; }
+    .n1 .port.in { left: 50%; top: 100%; }
+    .ctrl-stack .port.in { left: 50%; top: 0; }
+    .ctrl-stack .port.out { left: 50%; top: 100%; }
+    .ctrl-stack .loop-cur .port.in { left: 0; top: 52%; }
+    .ctrl-stack .loop-cur .port.in-ref { left: 50%; top: 0; }
+    .ctrl-stack .loop-cur.solo .port.in-ref { display: none; }
+    .n5 .port.in { left: 50%; top: 0; }
+    .n5 .port.out { left: 0; top: 52%; }
+    .n6 .port.in, .n7 .port.in { left: 100%; top: 52%; }
+    .n6 .port.out, .n7 .port.out { left: 0; top: 52%; }
+    .n8 .port.in { left: 100%; top: 52%; }
+    .n8 .port.out { left: 50%; top: 0; }
+    .n1 { grid-area: n1; } .n2 { grid-area: n2; } .n3 { grid-area: n3; } .n4 { grid-area: n4; width: 100%; }
+    .n5 { grid-area: n5; } .n6 { grid-area: n6; } .n7 { grid-area: n7; } .n8 { grid-area: n8; }
+    .n1, .n2, .n3, .n5, .n6, .n7 { width: 100%; }
+    .n8 { max-width: none; justify-self: stretch; width: 100%; }
+    .sl-status {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 28px;
+      background: #fff;
+      border-top: 1px solid #e8eef5;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .sl-status b { color: var(--text); font-weight: 700; }
+    .flow-arr, .flow-return, .flow-hint { display: none; }
+    .viz-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.48);
+    }
+    .viz-modal.open { display: flex; }
+    .viz-card {
+      width: min(1180px, 100%);
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px 18px 18px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+    }
+    .viz-card .head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .viz-card .head h2 { flex: 1 1 auto; }
+    .viz-card .legend { flex: 1 1 100%; order: 3; }
+    .viz-close {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .viz-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+      margin: 0 0 10px;
+    }
+    .viz-card .controls { display: none; }
+    .viz-card .status { margin-bottom: 8px; }
+    .step-desc {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .step-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .step-metrics b { color: var(--text); font-weight: 600; }
+    canvas.plot.step {
+      height: 300px;
+    }
+    canvas.plot.step + canvas.plot.step { margin-top: 8px; }
+    canvas.plot.step.hidden { display: none; }
+    .step-extra.hidden { display: none; }
+    .step-extra { margin-top: 12px; }
+    .viz-stage {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .viz-plots { min-width: 0; }
+    .plot-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      margin: 0 0 10px;
+    }
+    .plot-card:last-child { margin-bottom: 0; }
+    .plot-card.hidden { display: none; }
+    .viz-plots canvas.plot.step {
+      height: 268px;
+      border: none;
+      border-radius: 0;
+      background: #f6f8fb;
+    }
+    .viz-motor-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      position: sticky;
+      top: 0;
+    }
+    .viz-motor-card .cap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .viz-motor-card .cap strong {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    canvas.motor.live {
+      height: 340px;
+      background: #cfd6df;
+    }
+    @media (max-width: 900px) {
+      .viz-stage { grid-template-columns: 1fr; }
+      .viz-plots { order: 0; }
+      .viz-motor-card { position: static; order: 1; }
+      canvas.motor.live,
+      canvas.motor.body.live { height: 280px; }
+    }
+
+    .charts {
+      display: none;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px 14px;
+      overflow: visible;
+      box-shadow: var(--card-shadow);
+    }
+    .panel .head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      min-height: 18px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend i {
+      display: inline-block;
+      width: 8px; height: 8px;
+      margin-right: 4px;
+      vertical-align: 0;
+    }
+
+    canvas.plot,
+    canvas.vector {
+      display: block;
+      width: 100%;
+      height: 220px;
+      background: #fafbfc;
+      border: 1px solid var(--grid);
+      border-radius: 4px;
+    }
+
+    .motor-panel { margin-bottom: 14px; }
+    .motor-views {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .motor-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .motor-card .cap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .motor-card .cap strong {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    canvas.motor {
+      display: block;
+      width: 100%;
+      height: 280px;
+    }
+    canvas.motor.body {
+      height: 340px;
+    }
+    canvas.motor.cut {
+      height: 340px;
+    }
+    canvas.motor.body,
+    canvas.motor.cut {
+      background: #fafbfc;
+    }
+    canvas.motor.body.live {
+      height: 340px;
+    }
+    aside.sl-params .sl-flow-motor canvas.motor.body.live.flow {
+      height: 188px;
+      max-height: 188px;
+    }
+    .motor-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .motor-stat {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--line);
+    }
+    .motor-stat.wide { grid-column: 1 / -1; }
+    .motor-stat .label {
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+    .motor-stat .value {
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .motor-stat .unit {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+    .bar {
+      height: 4px;
+      background: #eef2f6;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+    }
+    .bar.iq > i { background: #0ea5e9; }
+    .bar.torque > i { background: #10b981; }
+    .bar.speed > i { background: #2f6fed; }
+    .phase-row { display: flex; gap: 8px; margin-top: 6px; }
+    .phase {
+      flex: 1;
+      text-align: center;
+      padding: 8px 6px;
+      border-radius: 6px;
+      background: #fafbfc;
+      border: 1px solid var(--line);
+    }
+    .phase .p { font-weight: 600; font-size: 12px; }
+    .phase .a {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .phase.pa { color: var(--a); }
+    .phase.pb { color: var(--b); }
+    .phase.pc { color: var(--c); }
+
+    @media (max-width: 900px) {
+      .motor-views { grid-template-columns: 1fr; }
+      .motor-stats { grid-template-columns: 1fr 1fr; }
+      canvas.motor { height: 250px; }
+      canvas.motor.body,
+      canvas.motor.cut { height: 300px; }
+      canvas.motor.body.live { height: 320px; }
+      .sl-flow-motor canvas.motor.body.live.flow { height: 176px; }
+    }
+    @media (max-width: 1200px) {
+      .sl-lib { display: none; }
+      .sl-hint { display: none; }
+    }
+    @media (max-width: 800px) {
+      .charts { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr 1fr; }
+      .sl-workspace { flex-direction: column; }
+      .sl-params {
+        width: 100%;
+        max-height: none;
+        border-left: none;
+        border-top: 1px solid #e8eef5;
+      }
+      .sl-params-scroll { max-height: 32vh; }
+      .sl-board { padding: 18px 14px 16px; }
+      .sl-flow-motor canvas.motor.body.live.flow { height: 168px; }
+      .sl-stage { gap: 0 14px; grid-template-rows: auto 56px auto; }
+      button.sl-block { min-height: 112px; padding: 12px; }
+    }
+    @media (max-width: 520px) {
+      .controls { grid-template-columns: 1fr; }
+      .motor-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="sl-toolbar">
+      <div class="sl-brand">
+        <h1>FOC 控制流程仿真</h1>
+        <p class="sub">单击模块打开该环节可视化</p>
+      </div>
+      <div class="modes">
+        <button type="button" class="mode on" data-mode="torque">力矩控制</button>
+        <button type="button" class="mode" data-mode="speed">速度控制</button>
+        <button type="button" class="mode" data-mode="position">位置控制</button>
+        <button type="button" class="mode" data-mode="impedance">阻抗控制</button>
+        <button type="button" class="mode" data-mode="admittance">导纳控制</button>
+        <div class="hint" id="modeHint">力矩模式：给定电磁转矩 Te*，经电流环输出 Iq。</div>
+      </div>
+      <div class="sl-run">
+        <button type="button" id="btnFlowPlay">运行</button>
+        <button type="button" id="btnFlowReset">复位</button>
+      </div>
+      <div class="sl-hint" id="modeHintBar">力矩模式：给定电磁转矩 Te*，经电流环输出 Iq。</div>
+    </header>
+
+    <div class="sl-workspace">
+      <aside class="sl-lib">
+        <h3>模块库</h3>
+        <div class="sl-lib-group">信号与测量</div>
+        <button type="button" class="sl-lib-item t-meas" data-step="abc">三相电流 ADC</button>
+        <div class="sl-lib-group">坐标变换</div>
+        <button type="button" class="sl-lib-item t-xf" data-step="clarke">Clarke</button>
+        <button type="button" class="sl-lib-item t-xf" data-step="park">Park</button>
+        <button type="button" class="sl-lib-item t-xf" data-step="invpark">逆 Park</button>
+        <div class="sl-lib-group">闭环控制</div>
+        <button type="button" class="sl-lib-item t-pi" data-step="pi" id="libPi">电流环 PI</button>
+        <div class="sl-lib-group">调制与驱动</div>
+        <button type="button" class="sl-lib-item t-mod" data-step="svpwm">SVPWM</button>
+        <button type="button" class="sl-lib-item t-mod" data-step="pwm">PWM 逆变器</button>
+        <div class="sl-lib-group">被控对象</div>
+        <button type="button" class="sl-lib-item t-plant" data-step="feedback">PMSM + QDD 8:1</button>
+      </aside>
+
+      <div class="sl-canvas" id="flowCanvas">
+        <div class="sl-board" id="flowTrack">
+          <svg class="sl-wires" id="flowWires" aria-hidden="true"></svg>
+          <p class="sl-board-meta">闭环矢量控制 · 电流环 → 调制 → 电机 → 反馈</p>
+          <div class="sl-stage">
+          <button type="button" class="flow-node sl-block t-meas n1" data-step="abc">
+            <span class="sl-hd">采样</span>
+            <span class="ttl">三相电流</span>
+            <span class="io">ia  ib  ic</span>
+            <span class="live" id="live_abc">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <button type="button" class="flow-node sl-block t-xf n2" data-step="clarke">
+            <span class="sl-hd">坐标变换</span>
+            <span class="ttl">Clarke</span>
+            <span class="io">abc → αβ</span>
+            <span class="live" id="live_clarke">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <button type="button" class="flow-node sl-block t-xf n3" data-step="park">
+            <span class="sl-hd">坐标变换</span>
+            <span class="ttl">Park</span>
+            <span class="io">αβ → dq</span>
+            <span class="live" id="live_park">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <div class="n4 ctrl-stack" id="ctrlStack">
+            <button type="button" class="flow-node sl-block t-pi loop-cur solo" data-step="pi">
+              <span class="sl-hd">闭环控制</span>
+              <span class="ttl">电流环 PI</span>
+              <span class="io">Id* Iq* → Vd Vq</span>
+              <span class="live" id="live_pi">—</span>
+              <i class="port in"></i><i class="port in-ref"></i><i class="port out"></i>
+            </button>
+            <button type="button" class="flow-node sl-block t-pi loop-spd hidden" data-step="loopSpeed">
+              <span class="sl-hd">闭环控制</span>
+              <span class="ttl">速度环 PI</span>
+              <span class="io">n* → Iq*</span>
+              <span class="live" id="live_spd">—</span>
+              <i class="port in"></i><i class="port out"></i>
+            </button>
+            <button type="button" class="flow-node sl-block t-pi loop-pos hidden" data-step="loopPos">
+              <span class="sl-hd">闭环控制</span>
+              <span class="ttl">位置环 PI</span>
+              <span class="io">θ* → n*</span>
+              <span class="live" id="live_pos">—</span>
+              <i class="port in"></i><i class="port out"></i>
+            </button>
+            <button type="button" class="flow-node sl-block t-pi loop-imp hidden" data-step="loopImp">
+              <span class="sl-hd">闭环控制</span>
+              <span class="ttl">阻抗环</span>
+              <span class="io">K, D → Te*</span>
+              <span class="live" id="live_imp">—</span>
+              <i class="port in"></i><i class="port out"></i>
+            </button>
+            <button type="button" class="flow-node sl-block t-pi loop-adm hidden" data-step="loopAdm">
+              <span class="sl-hd">闭环控制</span>
+              <span class="ttl">导纳环</span>
+              <span class="io">M-B-K → ωv</span>
+              <span class="live" id="live_adm">—</span>
+              <i class="port in"></i><i class="port out"></i>
+            </button>
+          </div>
+          <button type="button" class="flow-node sl-block t-xf n5" data-step="invpark">
+            <span class="sl-hd">坐标变换</span>
+            <span class="ttl">逆 Park</span>
+            <span class="io">dq → αβ</span>
+            <span class="live" id="live_invpark">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <button type="button" class="flow-node sl-block t-mod n6" data-step="svpwm">
+            <span class="sl-hd">调制</span>
+            <span class="ttl">SVPWM</span>
+            <span class="io">Vαβ → 扇区</span>
+            <span class="live" id="live_svpwm">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <button type="button" class="flow-node sl-block t-mod n7" data-step="pwm">
+            <span class="sl-hd">驱动</span>
+            <span class="ttl">PWM 逆变器</span>
+            <span class="io">Da Db Dc</span>
+            <span class="live" id="live_pwm">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          <button type="button" class="flow-node sl-block t-plant n8" data-step="feedback">
+            <span class="sl-hd">被控对象</span>
+            <span class="ttl">PMSM + QDD 8:1</span>
+            <span class="io">PWM → n, θe, Te</span>
+            <span class="live" id="live_feedback">—</span>
+            <i class="port in"></i><i class="port out"></i>
+          </button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sl-params" id="flowParams">
+        <div class="sl-flow-motor">
+          <button type="button" class="sl-flow-motor-card" id="flowMotorCard" title="打开被控对象可视化">
+            <div class="cap">
+              <strong>PMSM + QDD 8:1</strong>
+              <span id="flowMotorCap">0 rpm</span>
+            </div>
+            <canvas class="motor body live flow" id="plotMotorFlow" aria-label="流程图电机模型"></canvas>
+            <div class="sl-flow-motor-stats">
+              <span>Iq <b id="fm_iq">0.00</b> A</span>
+              <span>PWM <b id="fm_da">50</b>%</span>
+              <span>n <b id="fm_n">0</b> rpm</span>
+              <span>θe <b id="fm_th">0.0</b>°</span>
+              <span>Te <b id="fm_te">0.000</b> N·m</span>
+            </div>
+          </button>
+        </div>
+        <div class="sl-params-scroll">
+        <h3>参数设置</h3>
+        <section class="param-group t-pi" data-group="pi">
+          <h4 id="paramPiTitle">电流环 PI</h4>
+          <label class="ctrl" data-show="torque">
+            <span class="name">转矩给定 Te* (N·m)</span>
+            <input type="number" id="v_te_ref" min="-0.25" max="0.25" step="0.001" value="0.072" />
+            <input type="range" id="te_ref" min="-0.25" max="0.25" step="0.001" value="0.072" />
+          </label>
+          <label class="ctrl hidden" data-show="speed">
+            <span class="name">转速给定 n* (rpm)</span>
+            <input type="number" id="v_n_ref" min="-3000" max="3000" step="10" value="1000" />
+            <input type="range" id="n_ref" min="-3000" max="3000" step="10" value="1000" />
+          </label>
+          <label class="ctrl hidden" data-show="position impedance">
+            <span class="name">位置给定 θ* (°)</span>
+            <input type="number" id="v_th_ref" min="-720" max="720" step="5" value="180" />
+            <input type="range" id="th_ref" min="-720" max="720" step="5" value="180" />
+          </label>
+          <label class="ctrl">
+            <span class="name">电流环 Kp</span>
+            <input type="number" id="v_cur_kp" min="0.05" max="4" step="0.05" value="0.80" />
+            <input type="range" id="cur_kp" min="0.05" max="4" step="0.05" value="0.80" />
+          </label>
+          <label class="ctrl">
+            <span class="name">电流环 Ki</span>
+            <input type="number" id="v_cur_ki" min="0" max="800" step="10" value="200" />
+            <input type="range" id="cur_ki" min="0" max="800" step="10" value="200" />
+          </label>
+          <label class="ctrl hidden" data-show="admittance">
+            <span class="name">平衡位置 θ0 (°)</span>
+            <input type="number" id="v_th0" min="-720" max="720" step="5" value="0" />
+            <input type="range" id="th0" min="-720" max="720" step="5" value="0" />
+          </label>
+          <label class="ctrl hidden" data-show="speed position admittance">
+            <span class="name">速度环 Kp</span>
+            <input type="number" id="v_spd_kp" min="0.005" max="0.5" step="0.005" value="0.08" />
+            <input type="range" id="spd_kp" min="0.005" max="0.5" step="0.005" value="0.08" />
+          </label>
+          <label class="ctrl hidden" data-show="speed position admittance">
+            <span class="name">速度环 Ki</span>
+            <input type="number" id="v_spd_ki" min="0" max="20" step="0.1" value="1.5" />
+            <input type="range" id="spd_ki" min="0" max="20" step="0.1" value="1.5" />
+          </label>
+          <label class="ctrl hidden" data-show="position">
+            <span class="name">位置环 Kp</span>
+            <input type="number" id="v_pos_kp" min="1" max="60" step="1" value="12" />
+            <input type="range" id="pos_kp" min="1" max="60" step="1" value="12" />
+          </label>
+          <label class="ctrl hidden" data-show="position">
+            <span class="name">位置环 Ki</span>
+            <input type="number" id="v_pos_ki" min="0" max="5" step="0.1" value="0" />
+            <input type="range" id="pos_ki" min="0" max="5" step="0.1" value="0" />
+          </label>
+          <label class="ctrl hidden" data-show="impedance">
+            <span class="name">刚度 K (N·m/rad)</span>
+            <input type="number" id="v_imp_k" min="0.01" max="2" step="0.01" value="0.20" />
+            <input type="range" id="imp_k" min="0.01" max="2" step="0.01" value="0.20" />
+          </label>
+          <label class="ctrl hidden" data-show="impedance">
+            <span class="name">阻尼 D (N·m·s/rad)</span>
+            <input type="number" id="v_imp_d" min="0" max="0.05" step="0.001" value="0.005" />
+            <input type="range" id="imp_d" min="0" max="0.05" step="0.001" value="0.005" />
+          </label>
+          <label class="ctrl hidden" data-show="admittance">
+            <span class="name">虚拟惯量 M (kg·m²)</span>
+            <input type="number" id="v_adm_m" min="0.00001" max="0.0005" step="0.000005" value="0.00005" />
+            <input type="range" id="adm_m" min="0.00001" max="0.0005" step="0.000005" value="0.00005" />
+          </label>
+          <label class="ctrl hidden" data-show="admittance">
+            <span class="name">虚拟阻尼 B</span>
+            <input type="number" id="v_adm_b" min="0" max="0.02" step="0.0005" value="0.002" />
+            <input type="range" id="adm_b" min="0" max="0.02" step="0.0005" value="0.002" />
+          </label>
+          <label class="ctrl hidden" data-show="admittance">
+            <span class="name">虚拟刚度 K</span>
+            <input type="number" id="v_adm_k" min="0" max="1" step="0.01" value="0.05" />
+            <input type="range" id="adm_k" min="0" max="1" step="0.01" value="0.05" />
+          </label>
+        </section>
+        <section class="param-group t-mod" data-group="pwm">
+          <h4>PWM 逆变器</h4>
+          <label class="ctrl">
+            <span class="name">母线电压 Vbus (V)</span>
+            <input type="number" id="v_vbus" min="12" max="48" step="0.5" value="24" />
+            <input type="range" id="vbus" min="12" max="48" step="0.5" value="24" />
+          </label>
+        </section>
+        <section class="param-group t-plant" data-group="feedback">
+          <h4>PMSM + QDD</h4>
+          <label class="ctrl">
+            <span class="name" id="tlName">负载转矩 Tl (N·m)</span>
+            <input type="number" id="v_tl" min="-0.15" max="0.15" step="0.001" value="0.020" />
+            <input type="range" id="tl" min="-0.15" max="0.15" step="0.001" value="0.020" />
+          </label>
+        </section>
+        </div>
+      </aside>
+    </div>
+    <div class="sl-status">
+      <span>模式 <b id="barMode">力矩</b></span>
+      <span>仿真 <b id="barRun">已暂停</b></span>
+      <span id="modeHintStatus">力矩模式：给定电磁转矩 Te*，经电流环输出 Iq。</span>
+    </div>
+  </div>
+
+  <div class="viz-modal" id="vizModal">
+    <div class="viz-card" role="dialog" aria-modal="true" aria-labelledby="stepTitle">
+      <div class="head">
+        <h2 id="stepTitle">采集三相电流</h2>
+        <div class="legend" id="stepLegend">
+          <span><i style="background:var(--a)"></i>Ia</span>
+          <span><i style="background:var(--b)"></i>Ib</span>
+          <span><i style="background:var(--c)"></i>Ic</span>
+        </div>
+        <button type="button" class="viz-close" id="vizClose">关闭</button>
+      </div>
+      <div class="viz-toolbar">
+        <button id="btnPlay">运行</button>
+        <button id="btnReset">复位</button>
+        <button id="btnStep">单步</button>
+      </div>
+      <div class="status">
+        <span>模式 <b id="m_mode">力矩</b></span>
+        <span>n <b id="m_n">—</b> rpm</span>
+        <span>θm <b id="m_th">—</b>°</span>
+        <span>Te <b id="m_te_s">—</b> N·m</span>
+        <span>Iq <b id="m_iq">—</b> A</span>
+        <span>Iq* <b id="m_iqr">—</b> A</span>
+        <span>t <b id="m_t">—</b> ms</span>
+      </div>
+      <p class="step-desc" id="stepDesc">从电机三相绕组采集 ia、ib、ic，作为 FOC 电流环输入。</p>
+      <div class="step-metrics" id="stepMetrics"></div>
+      <div class="viz-stage">
+        <div class="viz-plots">
+          <div class="plot-card">
+            <canvas class="plot step" id="plotStep" aria-label="流程可视化"></canvas>
+          </div>
+          <div class="plot-card" id="plotCard2">
+            <canvas class="plot step" id="plotStep2" aria-label="流程可视化辅图"></canvas>
+          </div>
+        </div>
+        <div class="viz-motor-card">
+          <div class="cap"><strong>QDD 渲染模型</strong><span id="motorLiveCap">8:1 行星减速</span></div>
+          <canvas class="motor body live" id="plotMotorLive" aria-label="电机三维状态"></canvas>
+        </div>
+      </div>
+      <div class="step-extra hidden" id="stepExtra">
+        <div class="motor-views">
+          <div class="motor-card">
+            <div class="cap"><strong>内部剖析</strong><span>电机 · 减速器</span></div>
+            <canvas class="motor cut" id="plotMotorCut" aria-label="内部剖析"></canvas>
+          </div>
+        </div>
+        <div class="motor-stats">
+          <div class="motor-stat">
+            <div class="label">太阳轮（电机）</div>
+            <div class="value"><span id="m_nrpm">—</span><span class="unit">rpm</span></div>
+            <div class="bar speed"><i id="bar_speed"></i></div>
+          </div>
+          <div class="motor-stat">
+            <div class="label">行星轮自转</div>
+            <div class="value"><span id="m_nplanet">—</span><span class="unit">rpm</span></div>
+            <div class="bar iq"><i id="bar_planet"></i></div>
+          </div>
+          <div class="motor-stat">
+            <div class="label">行星架输出</div>
+            <div class="value"><span id="m_nout">—</span><span class="unit">rpm</span></div>
+            <div class="bar torque"><i id="bar_out"></i></div>
+          </div>
+          <div class="motor-stat">
+            <div class="label">输出转矩 ≈ i·Te</div>
+            <div class="value"><span id="m_te">—</span><span class="unit">N·m</span></div>
+          </div>
+          <div class="motor-stat wide">
+            <div class="label">三相电流</div>
+            <div class="phase-row">
+              <div class="phase pa"><div class="p">Ia</div><div class="a" id="m_ia">—</div></div>
+              <div class="phase pb"><div class="p">Ib</div><div class="a" id="m_ib">—</div></div>
+              <div class="phase pc"><div class="p">Ic</div><div class="a" id="m_ic">—</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  const PI = Math.PI;
+  const SQRT3 = Math.sqrt(3);
+  const SQRT3_INV = 1 / SQRT3;
+  const MODE_HINT = {
+    torque: '力矩模式：给定电磁转矩 Te*，经电流环输出 Iq。',
+    speed: '速度模式：转速环输出 Iq*，再经电流环跟踪。',
+    position: '位置模式：位置环 → 速度环 → 电流环（级联）。',
+    impedance: '阻抗模式：Te* = K(θ*−θ) − D·ω，由位置误差与阻尼生成力矩（力←运动）。',
+    admittance: '导纳模式：外力 Tl 驱动虚拟 M-B-K，再由速度环跟踪 ωv（运动←力）。'
+  };
+  const MODE_NAME = {
+    torque: '力矩', speed: '速度', position: '位置',
+    impedance: '阻抗', admittance: '导纳'
+  };
+  const CTRL_TITLE = {
+    torque: '电流环 PI',
+    speed: '速度环 + 电流环',
+    position: '位置 / 速度 / 电流环',
+    impedance: '阻抗环 + 电流环',
+    admittance: '导纳 / 速度 / 电流环'
+  };
+  const CTRL_META = {
+    torque: '闭环矢量控制 · 电流环 PI → 调制 → 电机',
+    speed: '速度环 PI → 电流环 PI → 调制 → 电机',
+    position: '位置环 → 速度环 → 电流环 → 调制',
+    impedance: '阻抗环 → 电流环 PI → 调制 → 电机',
+    admittance: '导纳环 → 速度环 → 电流环 → 调制'
+  };
+  const OUTER_LOOP = {
+    torque: 'pi', speed: 'loopSpeed', position: 'loopPos',
+    impedance: 'loopImp', admittance: 'loopAdm'
+  };
+
+  function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+  function wrapPi(a) {
+    let x = a;
+    while (x > PI) x -= 2 * PI;
+    while (x < -PI) x += 2 * PI;
+    return x;
+  }
+
+  function focCreate(vBus) {
+    const vmax = 0.95 * vBus * SQRT3_INV;
+    return {
+      pi_id: { kp: 0.8, ki: 200, integral: 0, out_min: -vmax, out_max: vmax, integral_min: -vmax, integral_max: vmax },
+      pi_iq: { kp: 0.8, ki: 200, integral: 0, out_min: -vmax, out_max: vmax, integral_min: -vmax, integral_max: vmax },
+      theta_e: 0, sin_theta: 0, cos_theta: 1,
+      i_alpha: 0, i_beta: 0, i_d: 0, i_q: 0,
+      v_d: 0, v_q: 0, v_alpha: 0, v_beta: 0,
+      duty_a: 0.5, duty_b: 0.5, duty_c: 0.5,
+      v_bus: vBus, id_ref: 0, iq_ref: 0
+    };
+  }
+
+  function piCreate(kp, ki, outMin, outMax) {
+    return {
+      kp, ki, integral: 0,
+      out_min: outMin, out_max: outMax,
+      integral_min: outMin, integral_max: outMax
+    };
+  }
+
+  function piUpdate(pi, err, dt) {
+    const p = pi.kp * err;
+    pi.integral = clamp(pi.integral + pi.ki * err * dt, pi.integral_min, pi.integral_max);
+    return clamp(p + pi.integral, pi.out_min, pi.out_max);
+  }
+
+  function piReset(pi) { pi.integral = 0; }
+
+  function clarke(ia, ib) {
+    return { i_alpha: ia, i_beta: (ia + 2 * ib) * SQRT3_INV };
+  }
+  function park(ia, ib, s, c) {
+    return { i_d: ia * c + ib * s, i_q: -ia * s + ib * c };
+  }
+  function invPark(vd, vq, s, c) {
+    return { v_alpha: vd * c - vq * s, v_beta: vd * s + vq * c };
+  }
+  function svpwm(v_alpha, v_beta, v_bus) {
+    if (v_bus < 1e-6) return { da: 0.5, db: 0.5, dc: 0.5 };
+    const inv = 1 / v_bus;
+    const va = v_alpha;
+    const vb = -0.5 * v_alpha + 0.5 * SQRT3 * v_beta;
+    const vc = -0.5 * v_alpha - 0.5 * SQRT3 * v_beta;
+    const vmax = Math.max(va, vb, vc);
+    const vmin = Math.min(va, vb, vc);
+    const vcom = 0.5 * (vmax + vmin);
+    return {
+      da: clamp(0.5 + (va - vcom) * inv, 0, 1),
+      db: clamp(0.5 + (vb - vcom) * inv, 0, 1),
+      dc: clamp(0.5 + (vc - vcom) * inv, 0, 1)
+    };
+  }
+
+  function focSetTheta(foc, th) {
+    let t = th % (2 * PI);
+    if (t < 0) t += 2 * PI;
+    foc.theta_e = t;
+    foc.sin_theta = Math.sin(t);
+    foc.cos_theta = Math.cos(t);
+  }
+
+  function focStep(foc, ia, ib, ic, dt) {
+    const ab = clarke(ia, ib);
+    foc.i_alpha = ab.i_alpha;
+    foc.i_beta = ab.i_beta;
+    const dq = park(foc.i_alpha, foc.i_beta, foc.sin_theta, foc.cos_theta);
+    foc.i_d = dq.i_d;
+    foc.i_q = dq.i_q;
+
+    let vd = piUpdate(foc.pi_id, foc.id_ref - foc.i_d, dt);
+    let vq = piUpdate(foc.pi_iq, foc.iq_ref - foc.i_q, dt);
+
+    const vmax = 0.95 * foc.v_bus * SQRT3_INV;
+    const vmag = Math.hypot(vd, vq);
+    if (vmag > vmax && vmag > 1e-9) {
+      const scale = vmax / vmag;
+      vd *= scale; vq *= scale;
+    }
+    foc.v_d = vd; foc.v_q = vq;
+
+    const abv = invPark(vd, vq, foc.sin_theta, foc.cos_theta);
+    foc.v_alpha = abv.v_alpha;
+    foc.v_beta = abv.v_beta;
+    const d = svpwm(foc.v_alpha, foc.v_beta, foc.v_bus);
+    foc.duty_a = d.da; foc.duty_b = d.db; foc.duty_c = d.dc;
+  }
+
+  function focReset(foc) {
+    foc.pi_id.integral = 0;
+    foc.pi_iq.integral = 0;
+    foc.i_alpha = foc.i_beta = foc.i_d = foc.i_q = 0;
+    foc.v_d = foc.v_q = foc.v_alpha = foc.v_beta = 0;
+    foc.duty_a = foc.duty_b = foc.duty_c = 0.5;
+    foc.id_ref = foc.iq_ref = 0;
+  }
+
+  const MOTOR = {
+    Rs: 0.45,
+    Ld: 0.00085,
+    Lq: 0.00085,
+    psi_f: 0.012,
+    poles: 4,
+    J: 4.5e-5,
+    B: 8e-5,
+    iq_max: 8
+  };
+  /* QDD 行星减速：固定齿圈，太阳轮=电机，行星架=输出 */
+  const GEAR = {
+    ratio: 8,
+    planets: 3,
+    Zs: 12,   // 太阳轮齿数
+    Zp: 36,   // 行星轮齿数
+    Zr: 84    // 齿圈齿数 = Zs + 2*Zp；i = 1 + Zr/Zs = 8
+  };
+  const PP = MOTOR.poles / 2;
+  const KT = 1.5 * PP * MOTOR.psi_f;
+
+  function gearState() {
+    const thSun = theta_m;
+    const thCarrier = theta_m / GEAR.ratio;
+    const thPlanetSpin = -(thSun - thCarrier) * (GEAR.Zs / GEAR.Zp);
+    const nSun = lastNrpm;
+    const nCarrier = lastNrpm / GEAR.ratio;
+    const nPlanet = -(nSun - nCarrier) * (GEAR.Zs / GEAR.Zp);
+    return { thSun, thCarrier, thPlanetSpin, nSun, nCarrier, nPlanet };
+  }
+
+  function elecPlant(id, iq, vd, vq, we, dt) {
+    const { Rs, Ld, Lq, psi_f } = MOTOR;
+    const did = (vd - Rs * id + we * Lq * iq) / Ld;
+    const diq = (vq - Rs * iq - we * Ld * id - we * psi_f) / Lq;
+    return { id: id + did * dt, iq: iq + diq * dt };
+  }
+
+  function mechPlant(wm, te, tl, dt) {
+    const dw = (te - tl - MOTOR.B * wm) / MOTOR.J;
+    return wm + dw * dt;
+  }
+
+  function dqToAbc(id, iq, th) {
+    const s = Math.sin(th), c = Math.cos(th);
+    const ialpha = id * c - iq * s;
+    const ibeta = id * s + iq * c;
+    return {
+      ia: ialpha,
+      ib: -0.5 * ialpha + 0.5 * SQRT3 * ibeta,
+      ic: -0.5 * ialpha - 0.5 * SQRT3 * ibeta,
+      ialpha, ibeta
+    };
+  }
+
+  const DT = 1 / 10000;
+  const HISTORY = 800;
+  const foc = focCreate(24);
+  const piSpeed = piCreate(0.08, 1.5, -MOTOR.iq_max, MOTOR.iq_max);
+  const piPos = piCreate(12, 0, -300, 300); // rad/s
+
+  const STEPS = {
+    abc: {
+      title: '采集三相电流',
+      desc: '从电机三相绕组采集 ia、ib、ic。三相之和约为 0，作为电流环的原始测量。',
+      legend: '<span><i style="background:var(--a)"></i>Ia (A)</span><span><i style="background:var(--b)"></i>Ib (A)</span><span><i style="background:var(--c)"></i>Ic (A)</span>',
+      motor: '绕组电流'
+    },
+    clarke: {
+      title: '克拉克变换',
+      desc: '将三相静止坐标系 (a,b,c) 变换到两相静止坐标系 (α,β)：iα = ia，iβ = (ia + 2 ib)/√3。',
+      legend: '<span><i style="background:var(--a)"></i>iα (A)</span><span><i style="background:var(--c)"></i>iβ (A)</span><span><i style="background:var(--b)"></i>|Iαβ|</span>',
+      motor: 'αβ 合成磁场'
+    },
+    park: {
+      title: 'Park 变换',
+      desc: '将 αβ 旋转到转子同步 dq 坐标系。d 轴对齐转子磁链，q 轴对应转矩电流。',
+      legend: '<span><i style="background:var(--q)"></i>Iq (A)</span><span><i style="background:var(--q);opacity:.35"></i>Iq*</span><span><i style="background:var(--a)"></i>Id (A)</span><span><i style="background:var(--a);opacity:.35"></i>Id*</span>',
+      motor: '转子同步 dq'
+    },
+    pi: {
+      title: '电流环 PI',
+      desc: 'Id、Iq 双环 PI：Id* 通常为 0，Iq* 由外环给出，PI 输出 Vd、Vq。',
+      legend: '<span><i style="background:var(--q)"></i>Iq (A)</span><span><i style="background:var(--q);opacity:.35"></i>Iq*</span><span><i style="background:var(--a)"></i>Vd (V)</span><span><i style="background:var(--c)"></i>Vq (V)</span>',
+      motor: '转矩电流 Iq'
+    },
+    loopSpeed: {
+      title: '速度环 PI',
+      desc: '转速给定 n* 与实测转速的误差经 PI 得到 Iq*，再交给电流环跟踪。',
+      legend: '<span><i style="background:var(--a)"></i>n (rpm)</span><span><i style="background:var(--a);opacity:.35"></i>n*</span><span><i style="background:var(--q)"></i>Iq*</span>',
+      motor: '速度闭环'
+    },
+    loopPos: {
+      title: '位置环 PI',
+      desc: '位置给定 θ* 与机械角 θm 的误差经 PI 输出转速给定 n*，进入速度环。',
+      legend: '<span><i style="background:var(--c)"></i>θm (°)</span><span><i style="background:var(--c);opacity:.35"></i>θ*</span><span><i style="background:var(--a)"></i>n*</span>',
+      motor: '位置闭环'
+    },
+    loopImp: {
+      title: '阻抗环',
+      desc: 'Te* = K(θ*−θ) − D·ω。由位置误差与速度阻尼生成力矩给定，再经电流环执行（力 ← 运动）。',
+      legend: '<span><i style="background:var(--b)"></i>Te*</span><span><i style="background:var(--c)"></i>θm</span><span><i style="background:var(--c);opacity:.35"></i>θ*</span>',
+      motor: '阻抗控制'
+    },
+    loopAdm: {
+      title: '导纳环',
+      desc: '外力驱动虚拟惯量-阻尼-刚度（M-B-K）得到虚拟速度 ωv，由速度环跟踪（运动 ← 力）。',
+      legend: '<span><i style="background:var(--a)"></i>n</span><span><i style="background:var(--a);opacity:.35"></i>ωv</span><span><i style="background:var(--c)"></i>θv</span>',
+      motor: '导纳控制'
+    },
+    invpark: {
+      title: '逆 Park 变换',
+      desc: '把同步系电压 Vd、Vq 转回静止系 Vα、Vβ，供 SVPWM 调制。',
+      legend: '<span><i style="background:var(--a)"></i>Vα (V)</span><span><i style="background:var(--c)"></i>Vβ (V)</span><span><i style="background:var(--b)"></i>|Vαβ|</span>',
+      motor: '定子电压矢量'
+    },
+    svpwm: {
+      title: 'SVPWM',
+      desc: '在电压六边形内用相邻两个有效矢量合成 Vαβ，确定扇区与占空比。',
+      legend: '<span><i style="background:var(--a)"></i>Vref</span><span><i style="background:#94a3b8"></i>V1–V6 有效矢量</span><span><i style="background:#c4d4ea"></i>当前扇区</span>',
+      motor: '空间矢量驱动'
+    },
+    pwm: {
+      title: '生成 PWM',
+      desc: '用三角载波与三相占空比比较，得到桥臂开关信号 Da、Db、Dc。',
+      legend: '<span><i style="background:var(--a)"></i>Da (%)</span><span><i style="background:var(--b)"></i>Db (%)</span><span><i style="background:var(--c)"></i>Dc (%)</span>',
+      motor: '桥臂开关'
+    },
+    feedback: {
+      title: '反馈与状态更新',
+      desc: 'PWM 驱动电机后，电气/机械状态更新，转速与电角度反馈回 Park 变换，形成闭环。',
+      legend: '<span><i style="background:var(--a)"></i>n (rpm)</span><span><i style="background:var(--a);opacity:.35"></i>n*</span><span><i style="background:var(--c)"></i>θm (°)</span><span><i style="background:var(--c);opacity:.35"></i>θ*</span>',
+      motor: '机械输出 8:1'
+    }
+  };
+  let currentStep = 'abc';
+  let mode = 'torque';
+  let id = 0, iq = 0, t = 0, running = false;
+  let theta_m = 0;      // continuous rad
+  let omega_m = 0;      // rad/s mechanical
+  let theta_v = 0;      // admittance virtual position
+  let omega_v = 0;      // admittance virtual velocity
+  let n_cmd = 0;        // rpm command used by speed chart
+  let th_cmd_deg = 0;
+  let te_cmd = 0;
+  let hist = emptyHist();
+  let lastAbc = { ia: 0, ib: 0, ic: 0, ialpha: 0, ibeta: 0 };
+  let lastTe = 0, lastNrpm = 0;
+
+  function emptyHist() {
+    return {
+      t: [],
+      te: [], ter: [],
+      n: [], nr: [],
+      th: [], thr: [],
+      iq: [], iqr: [], id: [], idr: [],
+      ia: [], ib: [], ic: [],
+      ialpha: [], ibeta: [],
+      vd: [], vq: [], valpha: [], vbeta: [],
+      da: [], db: [], dc: []
+    };
+  }
+
+  function pushHist(sample) {
+    for (const k of Object.keys(hist)) {
+      hist[k].push(sample[k]);
+      if (hist[k].length > HISTORY) hist[k].shift();
+    }
+  }
+
+  function applyLimits(focObj, vbus) {
+    const vmax = 0.95 * vbus * SQRT3_INV;
+    for (const pi of [focObj.pi_id, focObj.pi_iq]) {
+      pi.out_min = pi.integral_min = -vmax;
+      pi.out_max = pi.integral_max = vmax;
+    }
+    focObj.v_bus = vbus;
+  }
+
+  function setMode(next) {
+    mode = next;
+    document.querySelectorAll('.mode').forEach(function (btn) {
+      btn.classList.toggle('on', btn.getAttribute('data-mode') === mode);
+    });
+    document.getElementById('modeHint').textContent = MODE_HINT[mode];
+    document.getElementById('m_mode').textContent = MODE_NAME[mode];
+    const bar = document.getElementById('modeHintBar');
+    if (bar) bar.textContent = MODE_HINT[mode];
+    const st = document.getElementById('modeHintStatus');
+    if (st) st.textContent = MODE_HINT[mode];
+    const bm = document.getElementById('barMode');
+    if (bm) bm.textContent = MODE_NAME[mode];
+
+    document.getElementById('tlName').textContent =
+      mode === 'admittance' ? '外力/交互转矩 Text (N·m)' : '负载转矩 Tl (N·m)';
+    syncCtrlVisibility();
+    syncCtrlLoops();
+    if (vizOpen && !loopVisible(currentStep)) openViz(OUTER_LOOP[mode] || 'pi');
+
+    piReset(piSpeed);
+    piReset(piPos);
+    foc.iq_ref = 0;
+    theta_v = theta_m;
+    omega_v = 0;
+  }
+
+  let vizOpen = false;
+  let wireTick = 0;
+
+  function loopVisible(step) {
+    if (step === 'pi') return true;
+    if (step === 'loopSpeed') return mode === 'speed' || mode === 'position' || mode === 'admittance';
+    if (step === 'loopPos') return mode === 'position';
+    if (step === 'loopImp') return mode === 'impedance';
+    if (step === 'loopAdm') return mode === 'admittance';
+    return true;
+  }
+
+  function syncCtrlLoops() {
+    const show = {
+      pi: true,
+      loopSpeed: mode === 'speed' || mode === 'position' || mode === 'admittance',
+      loopPos: mode === 'position',
+      loopImp: mode === 'impedance',
+      loopAdm: mode === 'admittance'
+    };
+    const outer = OUTER_LOOP[mode] || 'pi';
+    document.querySelectorAll('#ctrlStack .sl-block').forEach(function (btn) {
+      const step = btn.getAttribute('data-step');
+      btn.classList.toggle('hidden', !show[step]);
+      const pin = btn.querySelector('.port.in');
+      if (pin && step !== 'pi') pin.style.display = (step === outer) ? 'none' : '';
+    });
+    const cur = document.querySelector('.loop-cur');
+    if (cur) cur.classList.toggle('solo', mode === 'torque');
+    const stack = document.getElementById('ctrlStack');
+    if (stack) stack.classList.toggle('cascade', mode !== 'torque');
+    const title = CTRL_TITLE[mode] || '电流环 PI';
+    const lib = document.getElementById('libPi');
+    if (lib) lib.textContent = title;
+    const ph = document.getElementById('paramPiTitle');
+    if (ph) ph.textContent = title;
+    const meta = document.querySelector('.sl-board-meta');
+    if (meta) meta.textContent = CTRL_META[mode] || meta.textContent;
+    requestAnimationFrame(drawFlowWires);
+  }
+
+  function syncCtrlVisibility() {
+    document.querySelectorAll('#flowParams label.ctrl').forEach(function (el) {
+      const modes = (el.getAttribute('data-show') || '').trim();
+      const on = !modes || modes.split(/\s+/).indexOf(mode) >= 0;
+      el.classList.toggle('hidden', !on);
+    });
+    document.querySelectorAll('#flowParams .param-group').forEach(function (g) {
+      const any = g.querySelector('label.ctrl:not(.hidden)');
+      g.classList.toggle('hidden', !any);
+    });
+  }
+
+  function openViz(id) {
+    if (!STEPS[id]) return;
+    currentStep = id;
+    vizOpen = true;
+    document.querySelectorAll('.flow-node').forEach(function (btn) {
+      btn.classList.toggle('on', btn.getAttribute('data-step') === id);
+    });
+    const info = STEPS[id];
+    document.getElementById('stepTitle').textContent = info.title;
+    document.getElementById('stepDesc').textContent = info.desc;
+    document.getElementById('stepLegend').innerHTML = info.legend;
+    document.getElementById('motorLiveCap').textContent = info.motor || 'QDD · 8:1';
+    document.getElementById('stepExtra').classList.toggle('hidden', id !== 'feedback');
+    const modal = document.getElementById('vizModal');
+    modal.classList.add('open');
+    const card = modal.querySelector('.viz-card');
+    if (card) card.scrollTop = 0;
+    requestAnimationFrame(render);
+  }
+
+  function closeViz() {
+    vizOpen = false;
+    const modal = document.getElementById('vizModal');
+    modal.classList.remove('open');
+    document.querySelectorAll('.flow-node').forEach(function (btn) {
+      btn.classList.remove('on');
+    });
+  }
+
+  const CTRL_FMT = {
+    te_ref: 3, n_ref: 0, th_ref: 0, th0: 0, tl: 3, vbus: 1,
+    spd_kp: 3, spd_ki: 1, pos_kp: 0, pos_ki: 1,
+    cur_kp: 2, cur_ki: 0,
+    imp_k: 2, imp_d: 3, adm_m: 6, adm_b: 4, adm_k: 2
+  };
+
+  function formatCtrl(id, v) {
+    const dig = CTRL_FMT[id];
+    if (dig == null) return String(v);
+    if (id === 'adm_m') return Number(v).toExponential(1);
+    return Number(v).toFixed(dig);
+  }
+
+  function syncNumFromRange(range) {
+    const num = document.getElementById('v_' + range.id);
+    if (!num || document.activeElement === num) return;
+    num.value = formatCtrl(range.id, +range.value);
+  }
+
+  function applyNumToRange(num) {
+    const id = num.id.replace(/^v_/, '');
+    const range = document.getElementById(id);
+    if (!range) return;
+    let v = parseFloat(num.value);
+    if (!isFinite(v)) v = +range.value;
+    const lo = +range.min, hi = +range.max;
+    v = clamp(v, lo, hi);
+    range.value = String(v);
+    num.value = formatCtrl(id, +range.value);
+  }
+
+  function wireCtrlInputs() {
+    document.querySelectorAll('#flowParams input[type="range"]').forEach(function (range) {
+      syncNumFromRange(range);
+      range.addEventListener('input', function () { syncNumFromRange(range); });
+    });
+    document.querySelectorAll('#flowParams input[type="number"]').forEach(function (num) {
+      num.addEventListener('change', function () { applyNumToRange(num); });
+      num.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyNumToRange(num);
+          num.blur();
+        }
+      });
+      num.addEventListener('click', function (e) { e.stopPropagation(); });
+    });
+  }
+
+  function readUI() {
+    const te_ref = +document.getElementById('te_ref').value;
+    const n_ref = +document.getElementById('n_ref').value;
+    const th_ref = +document.getElementById('th_ref').value;
+    const th0 = +document.getElementById('th0').value;
+    const tl = +document.getElementById('tl').value;
+    const vbus = +document.getElementById('vbus').value;
+    const cur_kp = +document.getElementById('cur_kp').value;
+    const cur_ki = +document.getElementById('cur_ki').value;
+    const spd_kp = +document.getElementById('spd_kp').value;
+    const spd_ki = +document.getElementById('spd_ki').value;
+    const pos_kp = +document.getElementById('pos_kp').value;
+    const pos_ki = +document.getElementById('pos_ki').value;
+    const imp_k = +document.getElementById('imp_k').value;
+    const imp_d = +document.getElementById('imp_d').value;
+    const adm_m = +document.getElementById('adm_m').value;
+    const adm_b = +document.getElementById('adm_b').value;
+    const adm_k = +document.getElementById('adm_k').value;
+
+    document.querySelectorAll('#flowParams input[type="range"]').forEach(syncNumFromRange);
+
+    return {
+      te_ref, n_ref, th_ref, th0, tl, vbus,
+      cur_kp, cur_ki, spd_kp, spd_ki, pos_kp, pos_ki,
+      imp_k, imp_d, adm_m, adm_b, adm_k
+    };
+  }
+
+  function simStep() {
+    const ui = readUI();
+    applyLimits(foc, ui.vbus);
+    foc.pi_id.kp = foc.pi_iq.kp = ui.cur_kp;
+    foc.pi_id.ki = foc.pi_iq.ki = ui.cur_ki;
+    piSpeed.kp = ui.spd_kp;
+    piSpeed.ki = ui.spd_ki;
+    piPos.kp = ui.pos_kp;
+    piPos.ki = ui.pos_ki;
+
+    // outer loops → iq_ref
+    foc.id_ref = 0;
+    let nRefPlot = ui.n_ref;
+    let thRefPlot = ui.th_ref;
+    let teRefPlot = ui.te_ref;
+
+    if (mode === 'torque') {
+      foc.iq_ref = clamp(ui.te_ref / KT, -MOTOR.iq_max, MOTOR.iq_max);
+      nRefPlot = lastNrpm;
+      thRefPlot = theta_m * 180 / PI;
+      teRefPlot = ui.te_ref;
+    } else if (mode === 'speed') {
+      const wmRef = ui.n_ref * 2 * PI / 60;
+      foc.iq_ref = piUpdate(piSpeed, wmRef - omega_m, DT);
+      nRefPlot = ui.n_ref;
+      thRefPlot = theta_m * 180 / PI;
+      teRefPlot = foc.iq_ref * KT;
+    } else if (mode === 'position') {
+      const thRef = ui.th_ref * PI / 180;
+      const wmRef = piUpdate(piPos, wrapPi(thRef - theta_m), DT);
+      foc.iq_ref = piUpdate(piSpeed, wmRef - omega_m, DT);
+      nRefPlot = wmRef * 60 / (2 * PI);
+      thRefPlot = ui.th_ref;
+      teRefPlot = foc.iq_ref * KT;
+    } else if (mode === 'impedance') {
+      // Te* = K(θ* − θ) − D·ω
+      const thRef = ui.th_ref * PI / 180;
+      const teStar = ui.imp_k * (thRef - theta_m) - ui.imp_d * omega_m;
+      foc.iq_ref = clamp(teStar / KT, -MOTOR.iq_max, MOTOR.iq_max);
+      nRefPlot = lastNrpm;
+      thRefPlot = ui.th_ref;
+      teRefPlot = teStar;
+    } else {
+      // 导纳：M·α + B·ωv + K(θv − θ0) = Text(=Tl)
+      const th0 = ui.th0 * PI / 180;
+      const M = Math.max(ui.adm_m, 1e-6);
+      const alpha = (ui.tl - ui.adm_b * omega_v - ui.adm_k * (theta_v - th0)) / M;
+      omega_v += alpha * DT;
+      omega_v = clamp(omega_v, -400, 400);
+      theta_v += omega_v * DT;
+      foc.iq_ref = piUpdate(piSpeed, omega_v - omega_m, DT);
+      nRefPlot = omega_v * 60 / (2 * PI);
+      thRefPlot = theta_v * 180 / PI;
+      teRefPlot = foc.iq_ref * KT;
+    }
+
+    te_cmd = teRefPlot;
+    n_cmd = nRefPlot;
+    th_cmd_deg = thRefPlot;
+
+    const we = PP * omega_m;
+    focSetTheta(foc, PP * theta_m);
+
+    const abc = dqToAbc(id, iq, foc.theta_e);
+    focStep(foc, abc.ia, abc.ib, abc.ic, DT);
+
+    const next = elecPlant(id, iq, foc.v_d, foc.v_q, we, DT);
+    id = next.id;
+    iq = next.iq;
+
+    const te = KT * iq;
+    omega_m = mechPlant(omega_m, te, ui.tl, DT);
+    theta_m += omega_m * DT;
+    t += DT;
+
+    const nrpm = omega_m * 60 / (2 * PI);
+    pushHist({
+      t: t * 1000,
+      te, ter: teRefPlot,
+      n: nrpm, nr: nRefPlot,
+      th: theta_m * 180 / PI, thr: thRefPlot,
+      iq, iqr: foc.iq_ref, id: foc.i_d, idr: foc.id_ref,
+      ia: abc.ia, ib: abc.ib, ic: abc.ic,
+      ialpha: foc.i_alpha, ibeta: foc.i_beta,
+      vd: foc.v_d, vq: foc.v_q, valpha: foc.v_alpha, vbeta: foc.v_beta,
+      da: foc.duty_a, db: foc.duty_b, dc: foc.duty_c
+    });
+
+    document.getElementById('m_n').textContent = nrpm.toFixed(1);
+    document.getElementById('m_th').textContent = (theta_m * 180 / PI).toFixed(1);
+    document.getElementById('m_te_s').textContent = te.toFixed(3);
+    document.getElementById('m_iq').textContent = iq.toFixed(3);
+    document.getElementById('m_iqr').textContent = foc.iq_ref.toFixed(3);
+    document.getElementById('m_t').textContent = (t * 1000).toFixed(1);
+
+    lastAbc = abc;
+    lastTe = te;
+    lastNrpm = nrpm;
+    updateMotorHud();
+    updateFlowLive();
+  }
+
+  function updateMotorHud() {
+    const g = gearState();
+    const rpmMax = 3000;
+    const outTe = lastTe * GEAR.ratio;
+    document.getElementById('m_nrpm').textContent = g.nSun.toFixed(0);
+    document.getElementById('m_nplanet').textContent = g.nPlanet.toFixed(0);
+    document.getElementById('m_nout').textContent = g.nCarrier.toFixed(0);
+    document.getElementById('m_te').textContent = outTe.toFixed(3);
+    document.getElementById('m_ia').textContent = lastAbc.ia.toFixed(2) + ' A';
+    document.getElementById('m_ib').textContent = lastAbc.ib.toFixed(2) + ' A';
+    document.getElementById('m_ic').textContent = lastAbc.ic.toFixed(2) + ' A';
+    document.getElementById('bar_speed').style.width =
+      (100 * clamp(Math.abs(g.nSun) / rpmMax, 0, 1)).toFixed(1) + '%';
+    document.getElementById('bar_planet').style.width =
+      (100 * clamp(Math.abs(g.nPlanet) / rpmMax, 0, 1)).toFixed(1) + '%';
+    document.getElementById('bar_out').style.width =
+      (100 * clamp(Math.abs(g.nCarrier) / (rpmMax / GEAR.ratio), 0, 1)).toFixed(1) + '%';
+  }
+
+  function setupCanvas(c) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth || (c.parentElement && c.parentElement.clientWidth) || 0;
+    let h = c.clientHeight;
+    if (h < 2 && w > 2 && c.classList.contains('motor')) h = 340;
+    if (w < 2 || h < 2) return null;
+    c.width = Math.floor(w * dpr);
+    c.height = Math.floor(h * dpr);
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function fmtAxis(v, unit) {
+    const a = Math.abs(v);
+    if (unit === 'rpm' || unit === '°' || unit === '%') return v.toFixed(0);
+    if (a >= 100) return v.toFixed(0);
+    if (a >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  function seriesVal(ser, i) {
+    const y = ser.y && ser.y[i];
+    if (y == null || !isFinite(y)) return 0;
+    return y * (ser.scale || 1);
+  }
+
+  function drawSeries(canvas, series, opt) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+    opt = opt || {};
+    const title = opt.title || '';
+    const yUnit = opt.yUnit || '';
+    const pad = { l: 56, r: 14, t: title ? 36 : 16, b: 36 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    if (pw < 10 || ph < 10) return;
+
+    let ymin = Infinity, ymax = -Infinity;
+    for (const ser of series) {
+      const n = ser.y ? ser.y.length : 0;
+      for (let i = 0; i < n; i++) {
+        const v = seriesVal(ser, i);
+        if (v < ymin) ymin = v;
+        if (v > ymax) ymax = v;
+      }
+    }
+    if (!isFinite(ymin)) { ymin = -1; ymax = 1; }
+    if (opt.yMin != null) ymin = Math.min(ymin, opt.yMin);
+    if (opt.yMax != null) ymax = Math.max(ymax, opt.yMax);
+    if (ymax - ymin < 1e-6) { ymin -= 1; ymax += 1; }
+    const margin = (ymax - ymin) * 0.12;
+    ymin -= margin; ymax += margin;
+
+    ctx.fillStyle = '#f6f8fb';
+    ctx.fillRect(0, 0, w, h);
+
+    const ticks = 4;
+    ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+    for (let i = 0; i <= ticks; i++) {
+      const y = pad.t + (ph * i) / ticks;
+      const v = ymax - (ymax - ymin) * i / ticks;
+      ctx.strokeStyle = i === ticks ? '#d5dee8' : '#e8edf3';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+      ctx.fillStyle = '#7b8c9e';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmtAxis(v, yUnit), pad.l - 8, y);
+    }
+    if (ymin < 0 && ymax > 0) {
+      const zy = pad.t + ph * (1 - (0 - ymin) / (ymax - ymin));
+      ctx.strokeStyle = '#c5d0dc';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pad.l, zy); ctx.lineTo(pad.l + pw, zy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = '#c5d0dc';
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t);
+    ctx.lineTo(pad.l, pad.t + ph);
+    ctx.lineTo(pad.l + pw, pad.t + ph);
+    ctx.stroke();
+
+    ctx.fillStyle = '#8b9aab';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('时间 t (ms)', pad.l + pw / 2, h - 8);
+    if (hist.t.length > 1) {
+      ctx.textAlign = 'left';
+      ctx.fillText(hist.t[0].toFixed(0), pad.l, h - 22);
+      ctx.textAlign = 'right';
+      ctx.fillText(hist.t[hist.t.length - 1].toFixed(0), pad.l + pw, h - 22);
+    }
+
+    if (title) {
+      ctx.fillStyle = '#152033';
+      ctx.font = '650 13px Segoe UI, PingFang SC, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(title, pad.l, 22);
+    }
+
+    const n = hist.t.length;
+    const xDen = Math.max(1, n - 1);
+    for (const ser of series) {
+      if (n < 2) continue;
+      ctx.strokeStyle = ser.color;
+      ctx.globalAlpha = ser.alpha == null ? 1 : ser.alpha;
+      ctx.lineWidth = ser.width || 1.8;
+      if (ser.dash) ctx.setLineDash(ser.dash);
+      ctx.beginPath();
+      let lx = pad.l, ly = pad.t;
+      for (let i = 0; i < n; i++) {
+        const x = pad.l + (pw * i) / xDen;
+        const y = pad.t + ph * (1 - (seriesVal(ser, i) - ymin) / (ymax - ymin));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        lx = x; ly = y;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = ser.color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.2, 0, 2 * PI);
+      ctx.fill();
+    }
+
+    const named = series.filter(function (ser) { return ser.name; });
+    if (named.length) {
+      const rowH = 18;
+      const boxW = 168;
+      const boxH = 10 + named.length * rowH;
+      const bx = w - 12 - boxW;
+      const by = 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.strokeStyle = '#e4eaf1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 8) : ctx.rect(bx, by, boxW, boxH);
+      ctx.fill();
+      ctx.stroke();
+      named.forEach(function (ser, i) {
+        const yy = by + 14 + i * rowH;
+        ctx.fillStyle = ser.color;
+        ctx.globalAlpha = ser.alpha == null ? 1 : Math.max(0.45, ser.alpha);
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(bx + 10, yy - 5, 10, 10, 2) : ctx.rect(bx + 10, yy - 5, 10, 10);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        const last = ser.y && ser.y.length ? seriesVal(ser, ser.y.length - 1) : 0;
+        ctx.fillStyle = '#152033';
+        ctx.font = '600 11px Segoe UI, PingFang SC, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ser.name, bx + 28, yy);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#3b4a5c';
+        ctx.font = '600 11px Segoe UI, sans-serif';
+        ctx.fillText(fmtAxis(last, yUnit) + (yUnit ? ' ' + yUnit : ''), bx + boxW - 10, yy);
+      });
+    }
+  }
+
+  function drawGearTeeth(ctx, cx, cy, rOut, rIn, teeth, rot, fill, stroke) {
+    const step = (2 * PI) / teeth;
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = rot + i * step;
+      const a1 = a0 + step * 0.30;
+      const a2 = a0 + step * 0.42;
+      const a3 = a0 + step * 0.58;
+      const a4 = a0 + step * 0.70;
+      const a5 = a0 + step;
+      if (i === 0) ctx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
+      else ctx.lineTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
+      ctx.lineTo(cx + Math.cos(a1) * rIn, cy + Math.sin(a1) * rIn);
+      ctx.lineTo(cx + Math.cos(a2) * rOut, cy + Math.sin(a2) * rOut);
+      ctx.lineTo(cx + Math.cos(a3) * rOut, cy + Math.sin(a3) * rOut);
+      ctx.lineTo(cx + Math.cos(a4) * rIn, cy + Math.sin(a4) * rIn);
+      ctx.lineTo(cx + Math.cos(a5) * rIn, cy + Math.sin(a5) * rIn);
+    }
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  function roundSoft(ctx, x, y, rw, rh, r) {
+    const rr = Math.min(r, rw / 2, rh / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + rw, y, x + rw, y + rh, rr);
+    ctx.arcTo(x + rw, y + rh, x, y + rh, rr);
+    ctx.arcTo(x, y + rh, x, y, rr);
+    ctx.arcTo(x, y, x + rw, y, rr);
+    ctx.closePath();
+  }
+
+  /* 左：结构分解（爆破图，浅色系 + 动态状态） */
+  function drawMotorBody(canvas) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+
+    const g = gearState();
+    const iGlow = clamp(Math.hypot(id, iq) / 6, 0, 1);
+    const aSun = clamp(Math.abs(g.nSun) / 3000, 0, 1);
+    const aPlanet = clamp(Math.abs(g.nPlanet) / 3000, 0, 1);
+    const aOut = clamp(Math.abs(g.nCarrier) / 400, 0, 1);
+    const ia = lastAbc.ia, ib = lastAbc.ib, ic = lastAbc.ic;
+    const iMax = Math.max(0.8, Math.abs(ia), Math.abs(ib), Math.abs(ic), Math.hypot(id, iq));
+
+    // 浅色系：铝壳 / 硅钢 / 铜线 / 钢齿轮
+    const C = {
+      shellHi: 'c7d4e4', shellLo: '7b8ea3',
+      shellFace: '#a8bbd0', shellYoke: '#b8c5d4',
+      copperA: '#2f6fed', copperB: '#10b981', copperC: '#f59e0b',
+      magN: '#e11d48', magS: '#3b82f6', hub: '#94a3b8',
+      shaftHi: 'e2e8f0', shaftLo: '94a3b8',
+      steelHi: 'fbbf24', steelLo: 'd97706',
+      steelFace: '#fbbf24', steelEdge: '#b45309',
+      carrierHi: '86efac', carrierLo: '10b981',
+      ringHi: 'dbe4ee', ringLo: '94a3b8',
+      accent: '#64748b'
+    };
+
+    const stripH = 48;
+    const padX = 10;
+    const padT = 22;
+    const usableW = Math.max(80, w - padX * 2);
+    const usableH = Math.max(80, h - padT - stripH - 4);
+    const S = Math.min(usableW / 38, usableH / 16);
+    const ox = padX + usableW * 0.40;
+    const oy = padT + usableH * 0.58;
+
+    function P(x, y, z) {
+      return {
+        x: ox + (x - z) * 0.82 * S,
+        y: oy - (y * 0.95 + (x + z) * 0.32) * S
+      };
+    }
+    function poly(pts, fill, stroke, lw) {
+      if (!pts.length) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.stroke(); }
+    }
+    function ellipseYZ(x, ry, rz, fill, stroke, lw) {
+      ctx.beginPath();
+      for (let i = 0; i <= 52; i++) {
+        const a = (i / 52) * 2 * PI;
+        const p = P(x, ry * Math.cos(a), rz * Math.sin(a));
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.stroke(); }
+    }
+    function cyl(x0, x1, r, top, bot) {
+      for (let i = 0; i < 26; i++) {
+        const a0 = -0.25 + (i / 26) * (PI + 0.5);
+        const a1 = -0.25 + ((i + 1) / 26) * (PI + 0.5);
+        const t = 0.35 + 0.65 * Math.sin((a0 + a1) / 2);
+        const A = top.match(/\w\w/g).map((v) => parseInt(v, 16));
+        const B = bot.match(/\w\w/g).map((v) => parseInt(v, 16));
+        const col = '#' + [0, 1, 2].map((k) => {
+          const v = Math.round(B[k] + (A[k] - B[k]) * t);
+          return clamp(v, 0, 255).toString(16).padStart(2, '0');
+        }).join('');
+        poly([
+          P(x0, r * Math.cos(a0), r * Math.sin(a0)),
+          P(x1, r * Math.cos(a0), r * Math.sin(a0)),
+          P(x1, r * Math.cos(a1), r * Math.sin(a1)),
+          P(x0, r * Math.cos(a1), r * Math.sin(a1))
+        ], col, null);
+      }
+    }
+
+    const X = { house: -5.0, sun: 4.0, planet: 11.5, carrier: 18.5, ring: 25.5, out: 31.0 };
+
+    poly([
+      P(-8, -12, -12), P(34, -12, -12), P(34, -12, 12), P(-8, -12, 12)
+    ], 'rgba(15,23,42,0.08)', null);
+
+    // ---- 1) 壳体/电机 ----
+    {
+      const fx = X.house;
+      cyl(fx - 1.8, fx + 0.4, 10.5, C.shellHi, C.shellLo);
+      ellipseYZ(fx - 1.8, 10.5, 10.5, C.shellFace, '#4a627a', 1.2);
+      const face = P(fx + 0.45, 0, 0);
+      const R = 9.2 * S;
+      ctx.beginPath();
+      ctx.arc(face.x, face.y, R, 0, 2 * PI);
+      ctx.fillStyle = '#d0d8e2';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(face.x, face.y, R * 0.92, 0, 2 * PI);
+      ctx.arc(face.x, face.y, R * 0.68, 0, 2 * PI, true);
+      ctx.fillStyle = C.shellYoke;
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      for (let sIdx = 0; sIdx < 12; sIdx++) {
+        const aMid = -PI / 2 + (sIdx / 12) * 2 * PI;
+        const gph = sIdx % 3;
+        const ph = gph === 0 ? { i: ia, c: C.copperA }
+          : gph === 1 ? { i: ib, c: C.copperB }
+          : { i: ic, c: C.copperC };
+        ctx.beginPath();
+        ctx.arc(face.x, face.y, R * 0.80, aMid - 0.17, aMid + 0.17);
+        ctx.strokeStyle = ph.c;
+        ctx.globalAlpha = 0.35 + 0.6 * clamp(Math.abs(ph.i) / iMax, 0, 1);
+        ctx.lineWidth = R * 0.14;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.save();
+      ctx.translate(face.x, face.y);
+      ctx.rotate(g.thSun);
+      for (let p = 0; p < MOTOR.poles; p++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.58, (p * 2 * PI) / MOTOR.poles, ((p + 1) * 2 * PI) / MOTOR.poles);
+        ctx.arc(0, 0, R * 0.28, ((p + 1) * 2 * PI) / MOTOR.poles, (p * 2 * PI) / MOTOR.poles, true);
+        ctx.closePath();
+        ctx.fillStyle = (p % 2 === 0) ? C.magN : C.magS;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(15,23,42,0.15)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.18, 0, 2 * PI);
+      ctx.fillStyle = C.hub;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.08, 0, 2 * PI);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      ctx.restore();
+      cyl(fx + 0.5, X.sun - 2.4, 1.55, C.shaftHi, C.shaftLo);
+    }
+
+    // ---- 2) 太阳轮 ----
+    {
+      const fx = X.sun;
+      const face = P(fx, 0, 0);
+      const R = 3.6 * S;
+      cyl(fx - 1.2, fx, 3.6, C.steelHi, C.steelLo);
+      drawGearTeeth(ctx, face.x, face.y, R, R * 0.55, 12, g.thSun, C.steelFace, C.steelEdge);
+      ctx.beginPath();
+      ctx.arc(face.x, face.y, R * 0.28, 0, 2 * PI);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(face.x, face.y);
+      ctx.lineTo(face.x + Math.cos(g.thSun) * R * 0.75, face.y + Math.sin(g.thSun) * R * 0.75);
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (aSun > 0.05) {
+        ctx.beginPath();
+        ctx.arc(face.x, face.y, R + 5 + 4 * aSun, 0, 2 * PI);
+        ctx.strokeStyle = 'rgba(245,158,11,' + (0.12 + 0.22 * aSun) + ')';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+    }
+
+    // ---- 3) 行星轮×3 ----
+    {
+      const fx = X.planet;
+      const face = P(fx, 0, 0);
+      const Rp = 3.0 * S;
+      const orbit = 5.8 * S;
+      ctx.beginPath();
+      ctx.ellipse(face.x, face.y, orbit, orbit * 0.52, 0, 0, 2 * PI);
+      ctx.strokeStyle = 'rgba(14,165,233,0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      for (let i = 0; i < GEAR.planets; i++) {
+        const a = g.thCarrier + (i * 2 * PI) / GEAR.planets;
+        const px = face.x + Math.cos(a) * orbit;
+        const py = face.y + Math.sin(a) * orbit * 0.52;
+        ctx.beginPath();
+        ctx.arc(px + 1.5, py + 0.9, Rp * 0.95, 0, 2 * PI);
+        ctx.fillStyle = 'rgba(2,132,199,0.18)';
+        ctx.fill();
+        drawGearTeeth(ctx, px, py, Rp, Rp * 0.58, 12, g.thPlanetSpin, '#7dd3fc', '#0284c7');
+        ctx.beginPath();
+        ctx.arc(px, py, Rp * 0.24, 0, 2 * PI);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (aPlanet > 0.05) {
+        ctx.beginPath();
+        ctx.ellipse(face.x, face.y, orbit + 7, (orbit + 7) * 0.52, 0, 0, 2 * PI);
+        ctx.strokeStyle = 'rgba(14,165,233,' + (0.12 + 0.25 * aPlanet) + ')';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+    }
+
+    // ---- 4) 行星架 ----
+    {
+      const fx = X.carrier;
+      const face = P(fx, 0, 0);
+      const orbit = 5.8 * S;
+      cyl(fx - 0.7, fx, 7.2, C.carrierHi, C.carrierLo);
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = g.thCarrier + (i * 2 * PI) / 3;
+        const px = face.x + Math.cos(a) * orbit;
+        const py = face.y + Math.sin(a) * orbit * 0.52;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(16,185,129,0.28)';
+      ctx.fill();
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const a = g.thCarrier + (i * 2 * PI) / 3;
+        const px = face.x + Math.cos(a) * orbit;
+        const py = face.y + Math.sin(a) * orbit * 0.52;
+        ctx.beginPath();
+        ctx.moveTo(face.x, face.y);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = 'rgba(5,150,105,0.75)';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(3.8, S * 0.32), 0, 2 * PI);
+        ctx.fillStyle = '#10b981';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ellipseYZ(fx, 2.0, 2.0, '#ecfdf5', '#059669', 1.2);
+    }
+
+    // ---- 5) 齿圈 ----
+    {
+      const fx = X.ring;
+      const face = P(fx, 0, 0);
+      const Ro = 9.6 * S;
+      const Ri = 7.4 * S;
+      cyl(fx - 1.3, fx, 9.6, C.ringHi, C.ringLo);
+      ctx.beginPath();
+      ctx.ellipse(face.x, face.y, Ro + 2.5, (Ro + 2.5) * 0.52, 0, 0, 2 * PI);
+      ctx.ellipse(face.x, face.y, Ro, Ro * 0.52, 0, 0, 2 * PI, true);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fill();
+      drawGearTeeth(ctx, face.x, face.y, Ro, Ri, 28, 0, '#e2e8f0', '#94a3b8');
+      ctx.beginPath();
+      ctx.ellipse(face.x, face.y, Ri * 0.88, Ri * 0.88 * 0.52, 0, 0, 2 * PI);
+      ctx.fillStyle = 'rgba(248,250,252,0.95)';
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.font = '650 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('FIX', face.x, face.y);
+    }
+
+    // ---- 6) 输出轴 ----
+    {
+      cyl(X.ring + 1.0, X.out + 1.2, 2.0, C.shaftHi, C.shaftLo);
+      ellipseYZ(X.out + 1.2, 2.0, 2.0, '#f8fafc', '#64748b', 1.2);
+      for (let i = 0; i < 10; i++) {
+        const a = g.thCarrier + i * PI / 5;
+        const p0 = P(X.out + 1.25, 1.85 * Math.cos(a), 1.85 * Math.sin(a));
+        const p1 = P(X.out + 1.25, 0.65 * Math.cos(a), 0.65 * Math.sin(a));
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = 'rgba(100,116,139,0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      if (aOut > 0.05) {
+        const tip = P(X.out + 1.2, 0, 0);
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, 9 + 6 * aOut, 0, 2 * PI);
+        ctx.strokeStyle = 'rgba(16,185,129,' + (0.12 + 0.25 * aOut) + ')';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+    }
+
+    {
+      const a = P(-7, 0, 0), b = P(33, 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const tops = [
+      { x: X.house, title: '壳体/电机', color: '#2f6fed' },
+      { x: X.sun, title: '太阳轮', color: '#f59e0b' },
+      { x: X.planet, title: '行星轮×3', color: '#0ea5e9' },
+      { x: X.carrier, title: '行星架', color: '#10b981' },
+      { x: X.ring, title: '齿圈', color: '#94a3b8' },
+      { x: X.out, title: '输出轴', color: '#10b981' }
+    ];
+    tops.forEach(function (t) {
+      const p = P(t.x, 11.2, 0);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 4);
+      ctx.lineTo(p.x, 16);
+      ctx.strokeStyle = t.color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 3, 2.4, 0, 2 * PI);
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      ctx.fillStyle = '#152033';
+      ctx.font = '650 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(t.title, p.x, 4);
+    });
+
+    const parts = [
+      { title: '壳体/电机', val: (iGlow * 100).toFixed(0) + '%', act: iGlow, color: '#2f6fed', x: X.house },
+      { title: '太阳轮', val: g.nSun.toFixed(0) + ' rpm', act: aSun, color: '#f59e0b', x: X.sun },
+      { title: '行星轮', val: g.nPlanet.toFixed(0) + ' rpm', act: aPlanet, color: '#0ea5e9', x: X.planet },
+      { title: '行星架', val: g.nCarrier.toFixed(0) + ' rpm', act: aOut, color: '#10b981', x: X.carrier },
+      { title: '齿圈', val: '固定', act: 0.12, color: '#94a3b8', x: X.ring },
+      { title: '输出轴', val: g.nCarrier.toFixed(0) + ' rpm', act: aOut, color: '#10b981', x: X.out }
+    ];
+    const cardW = Math.min(78, (w - 20) / parts.length - 4);
+    const cardH = 36;
+    const by = h - stripH + 6;
+    parts.forEach(function (p, i) {
+      const cx = P(p.x, 0, 0).x;
+      const bx = clamp(cx - cardW / 2, 8 + i, w - cardW - 8 - (parts.length - 1 - i));
+      ctx.fillStyle = '#fff';
+      roundSoft(ctx, bx, by, cardW, cardH, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#e8edf3';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = p.color;
+      ctx.fillRect(bx, by, 3, cardH);
+      ctx.fillStyle = '#152033';
+      ctx.font = '650 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(p.title, bx + 7, by + 13);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.fillText(p.val, bx + 7, by + 25);
+      const bw = cardW - 12;
+      ctx.fillStyle = '#eef2f6';
+      roundSoft(ctx, bx + 7, by + cardH - 6, bw, 2.5, 1);
+      ctx.fill();
+      ctx.fillStyle = p.color;
+      roundSoft(ctx, bx + 7, by + cardH - 6, Math.max(2, bw * p.act), 2.5, 1);
+      ctx.fill();
+    });
+  }
+
+  /* 透视产品渲染：铝壳 1/4 剖开，金属材质 + 高光，内部实时联动 */
+  function drawMotorMechanical(canvas, opts) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+    opts = opts || {};
+    const compact = !!opts.compact;
+
+    const g = gearState();
+    const ia = lastAbc.ia, ib = lastAbc.ib, ic = lastAbc.ic;
+    const iMax = Math.max(0.6, Math.abs(ia), Math.abs(ib), Math.abs(ic));
+    const speedAct = clamp(Math.abs(g.nSun) / 3000, 0, 1);
+    const torqueAct = clamp(Math.abs(lastTe) / 0.12, 0, 1);
+    const outAct = clamp(Math.abs(g.nCarrier) / 400, 0, 1);
+    const phases = [ia, ib, ic];
+    const copper = ['#b87333', '#c9893a', '#a65c22'];
+
+    const hudH = compact ? 0 : 52;
+    const modelH = Math.max(160, h - hudH);
+    const S = Math.min(w / 44, modelH / 21);
+    const ox = w * 0.50;
+    const oy = modelH * 0.50;
+    const focal = Math.min(w, modelH) * 1.12;
+    const cam = { x: 16.0, y: 12.2, z: 29.0 };
+    const look = { x: 0.6, y: 0.2, z: 0 };
+    const fxx0 = look.x - cam.x, fxy0 = look.y - cam.y, fxz0 = look.z - cam.z;
+    const fl0 = Math.hypot(fxx0, fxy0, fxz0) || 1;
+    const fxx = fxx0 / fl0, fxy = fxy0 / fl0, fxz = fxz0 / fl0;
+    let rx = -fxz, rz = fxx;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+    const ux = -rz * fxy, uy = rz * fxx - rx * fxz, uz = rx * fxy;
+
+    const studio = ctx.createRadialGradient(w * 0.42, h * 0.28, 8, w * 0.5, h * 0.55, Math.max(w, h) * 0.72);
+    studio.addColorStop(0, '#f4f6f8');
+    studio.addColorStop(0.45, '#d8dee6');
+    studio.addColorStop(1, '#b7c0cb');
+    ctx.fillStyle = studio;
+    ctx.fillRect(0, 0, w, h);
+
+    function mixHex(hi, lo, t) {
+      const A = hi.replace('#', '').match(/\w\w/g).map(function (v) { return parseInt(v, 16); });
+      const B = lo.replace('#', '').match(/\w\w/g).map(function (v) { return parseInt(v, 16); });
+      t = clamp(t, 0, 1);
+      return '#' + [0, 1, 2].map(function (k) {
+        return Math.round(B[k] + (A[k] - B[k]) * t).toString(16).padStart(2, '0');
+      }).join('');
+    }
+    function P(x, y, z) {
+      const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+      const vx = dx * rx + dz * rz;
+      const vy = dx * ux + dy * uy + dz * uz;
+      const vz = dx * fxx + dy * fxy + dz * fxz;
+      const k = focal / Math.max(8, vz);
+      return { x: ox + vx * k, y: oy - vy * k };
+    }
+    function shade(ang, hi, lo) {
+      const n = Math.max(0, Math.cos(ang - 0.68));
+      const diff = 0.16 + 0.84 * Math.pow(n, 1.05);
+      let col = mixHex(hi, lo, diff);
+      const spec = Math.pow(n, 16);
+      if (spec > 0.08) col = mixHex('#ffffff', col, spec * 0.62);
+      return col;
+    }
+    function poly(pts, fill, stroke, lw) {
+      if (!pts.length) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 0.4; ctx.stroke(); }
+    }
+    function circ(x, r, n) {
+      n = n || 64;
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = i * 2 * PI / n;
+        pts.push(P(x, r * Math.cos(a), r * Math.sin(a)));
+      }
+      return pts;
+    }
+    function disk(x, r, fill, stroke) {
+      const c = P(x, 0, 0);
+      const rim = P(x, r, 0);
+      const rad = Math.max(4, Math.hypot(rim.x - c.x, rim.y - c.y));
+      if (typeof fill === 'string' && fill.charAt(0) === '#') {
+        const gcol = ctx.createRadialGradient(c.x - rad * 0.32, c.y - rad * 0.38, rad * 0.04, c.x, c.y, rad);
+        gcol.addColorStop(0, '#ffffff');
+        gcol.addColorStop(0.12, mixHex('#ffffff', fill, 0.35));
+        gcol.addColorStop(0.55, fill);
+        gcol.addColorStop(1, mixHex(fill, '#1e293b', 0.42));
+        poly(circ(x, r), gcol, stroke, 0.35);
+      } else {
+        poly(circ(x, r), fill, stroke, 0.35);
+      }
+    }
+    function annulus(x, ro, ri, fill, stroke) {
+      const outer = circ(x, ro, 72);
+      const inner = circ(x, ri, 56).reverse();
+      ctx.beginPath();
+      ctx.moveTo(outer[0].x, outer[0].y);
+      for (let i = 1; i < outer.length; i++) ctx.lineTo(outer[i].x, outer[i].y);
+      ctx.closePath();
+      ctx.moveTo(inner[0].x, inner[0].y);
+      for (let i = 1; i < inner.length; i++) ctx.lineTo(inner[i].x, inner[i].y);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill('evenodd');
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.9; ctx.stroke(); }
+    }
+    function cyl(x0, x1, r, hi, lo, a0, a1, n) {
+      if (a0 == null) a0 = -0.35;
+      if (a1 == null) a1 = PI + 0.35;
+      n = n || 46;
+      const span = a1 - a0;
+      for (let i = 0; i < n; i++) {
+        const t0 = a0 + span * i / n;
+        const t1 = a0 + span * (i + 1) / n;
+        poly([
+          P(x0, r * Math.cos(t0), r * Math.sin(t0)),
+          P(x1, r * Math.cos(t0), r * Math.sin(t0)),
+          P(x1, r * Math.cos(t1), r * Math.sin(t1)),
+          P(x0, r * Math.cos(t1), r * Math.sin(t1))
+        ], shade((t0 + t1) / 2, hi, lo), null);
+      }
+    }
+    function cutCyl(x0, x1, r, hi, lo) {
+      cyl(x0, x1, r, hi, lo, 1.22, 2 * PI + 0.18, 52);
+    }
+    function sectionWall(x0, x1, ri, ro, a, fill) {
+      poly([
+        P(x0, ri * Math.cos(a), ri * Math.sin(a)),
+        P(x0, ro * Math.cos(a), ro * Math.sin(a)),
+        P(x1, ro * Math.cos(a), ro * Math.sin(a)),
+        P(x1, ri * Math.cos(a), ri * Math.sin(a))
+      ], fill, mixHex(fill, '#334155', 0.25), 0.35);
+    }
+    function cutAnnulus(x, ro, ri, fill, stroke) {
+      const n = 56;
+      const skip0 = 0.18, skip1 = 1.22;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = skip1 + (2 * PI - (skip1 - skip0)) * i / n;
+        const p = P(x, ro * Math.cos(a), ro * Math.sin(a));
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      for (let i = n; i >= 0; i--) {
+        const a = skip1 + (2 * PI - (skip1 - skip0)) * i / n;
+        const p = P(x, ri * Math.cos(a), ri * Math.sin(a));
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.9; ctx.stroke(); }
+    }
+    function gearPts(x, cy, cz, rOut, rRoot, teeth, rot) {
+      const pts = [];
+      const step = 2 * PI / teeth;
+      for (let i = 0; i < teeth; i++) {
+        const a = rot + i * step;
+        const segs = [
+          [a + step * 0.08, rRoot],
+          [a + step * 0.22, rOut],
+          [a + step * 0.40, rOut],
+          [a + step * 0.54, rRoot],
+          [a + step * 0.92, rRoot]
+        ];
+        for (let k = 0; k < segs.length; k++) {
+          const aa = segs[k][0], rr = segs[k][1];
+          pts.push(P(x, cy + rr * Math.cos(aa), cz + rr * Math.sin(aa)));
+        }
+      }
+      return pts;
+    }
+    function gear3d(x0, x1, cy, cz, rOut, rRoot, teeth, rot, hi, lo, face, edge) {
+      const back = gearPts(x0, cy, cz, rOut, rRoot, teeth, rot);
+      const front = gearPts(x1, cy, cz, rOut, rRoot, teeth, rot);
+      for (let i = 0; i < front.length; i++) {
+        const j = (i + 1) % front.length;
+        const midA = rot + (i / front.length) * 2 * PI;
+        poly([back[i], front[i], front[j], back[j]], shade(midA, hi, lo), null);
+      }
+      poly(front, face, mixHex(face, '#1e293b', 0.35), 0.35);
+      const hub = P(x1, cy, cz);
+      const hr = Math.max(2.2, rRoot * S * 0.22);
+      const hg = ctx.createRadialGradient(hub.x - hr * 0.3, hub.y - hr * 0.35, 0.5, hub.x, hub.y, hr);
+      hg.addColorStop(0, '#ffffff');
+      hg.addColorStop(0.35, mixHex('#f8fafc', lo, 0.4));
+      hg.addColorStop(1, lo);
+      ctx.beginPath();
+      ctx.arc(hub.x, hub.y, hr, 0, 2 * PI);
+      ctx.fillStyle = hg;
+      ctx.fill();
+    }
+
+    const floor = P(2, -10.2, 0);
+    const sh = ctx.createRadialGradient(floor.x, floor.y + 22, 6, floor.x, floor.y + 22, w * 0.38);
+    sh.addColorStop(0, 'rgba(15,23,42,0.28)');
+    sh.addColorStop(0.45, 'rgba(15,23,42,0.10)');
+    sh.addColorStop(1, 'rgba(15,23,42,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(floor.x, floor.y + 22, w * 0.32, modelH * 0.07, -0.22, 0, 2 * PI);
+    ctx.fill();
+
+    const AlHi = '#e8eef4', AlLo = '#5a6674', AlFace = '#cfd8e2', AlEdge = 'rgba(30,41,59,0.18)';
+    const Cut = '#9aa8b6';
+    const Cut2 = '#7d8b99';
+    const FeHi = '#b7c0c9', FeLo = '#5c6670';
+    const StHi = '#e6d3a3', StLo = '#8a6a32';
+    const StFace = '#d7b56a';
+    const PlHi = '#cfd6de', PlLo = '#6b7682';
+    const CarHi = '#9aa7a1', CarLo = '#4d5c57';
+
+    cyl(-15.2, 16.4, 1.05, '#f3f4f6', '#7b8794', -0.4, PI + 0.4, 20);
+
+    cyl(-15.4, -11.2, 8.35, AlHi, AlLo);
+    disk(-15.4, 8.35, '#8b97a4', AlEdge);
+    annulus(-15.25, 2.4, 1.05, '#4b5563', '#1f2933');
+    for (let k = 0; k < 8; k++) {
+      const a = k * PI / 4;
+      const p0 = P(-15.5, 7.15 * Math.cos(a), 7.15 * Math.sin(a));
+      const p1 = P(-11.3, 8.05 * Math.cos(a), 8.05 * Math.sin(a));
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1.6, S * 0.24); ctx.stroke();
+    }
+
+    cutCyl(-11.2, -1.6, 8.55, AlHi, AlLo);
+    cutAnnulus(-1.55, 8.55, 7.15, AlFace, AlEdge);
+    cyl(-1.7, -1.55, 8.55, AlHi, AlLo, 1.22, 2 * PI + 0.18, 24);
+    sectionWall(-11.2, -1.6, 7.15, 8.55, 0.18, Cut);
+    sectionWall(-11.2, -1.6, 7.15, 8.55, 1.22, Cut2);
+
+    cyl(-10.6, -2.4, 7.35, FeHi, FeLo, 0.9, 2 * PI + 0.4, 30);
+    cutAnnulus(-2.35, 7.35, 5.35, '#9aa6b2', '#5b6570');
+    for (let i = 0; i < 12; i++) {
+      const a = -PI / 2 + i * PI / 6;
+      const glow = clamp(Math.abs(phases[i % 3]) / iMax, 0, 1);
+      const r0 = 5.55, r1 = 6.95;
+      const da = 0.17;
+      poly([
+        P(-2.2, r0 * Math.cos(a - da), r0 * Math.sin(a - da)),
+        P(-2.2, r1 * Math.cos(a - da * 0.7), r1 * Math.sin(a - da * 0.7)),
+        P(-2.2, r1 * Math.cos(a + da * 0.7), r1 * Math.sin(a + da * 0.7)),
+        P(-2.2, r0 * Math.cos(a + da), r0 * Math.sin(a + da))
+      ], mixHex('#f4d7a8', copper[i % 3], 0.28 + 0.72 * glow), null);
+    }
+
+    disk(-2.15, 4.85, '#3d4650', '#1f2933');
+    for (let p = 0; p < MOTOR.poles; p++) {
+      const a0 = g.thSun + p * 2 * PI / MOTOR.poles;
+      const a1 = a0 + 2 * PI / MOTOR.poles;
+      const n = 8;
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + (a1 - a0) * i / n;
+        pts.push(P(-2.05, 4.55 * Math.cos(a), 4.55 * Math.sin(a)));
+      }
+      for (let i = n; i >= 0; i--) {
+        const a = a0 + (a1 - a0) * i / n;
+        pts.push(P(-2.05, 2.35 * Math.cos(a), 2.35 * Math.sin(a)));
+      }
+      poly(pts, p % 2 === 0 ? '#a33a3a' : '#3a5a88', null);
+    }
+    disk(-1.95, 1.55, '#d7dde4', AlEdge);
+
+    cutCyl(-1.4, 0.5, 8.55, AlHi, AlLo);
+    cutAnnulus(0.55, 8.55, 2.4, AlFace, AlEdge);
+    sectionWall(-1.4, 0.5, 2.4, 8.55, 0.18, Cut);
+    sectionWall(-1.4, 0.5, 2.4, 8.55, 1.22, Cut2);
+    annulus(0.62, 2.35, 1.05, '#4b5563', '#1f2933');
+
+    cutCyl(0.5, 8.4, 8.7, AlHi, AlLo);
+    cutAnnulus(8.45, 8.7, 6.85, AlFace, AlEdge);
+    sectionWall(0.5, 8.4, 6.85, 8.7, 0.18, Cut);
+    sectionWall(0.5, 8.4, 6.85, 8.7, 1.22, Cut2);
+    cutAnnulus(3.4, 8.15, 6.55, '#b7c0c8', '#6b7680');
+    const ringPts = gearPts(3.55, 0, 0, 6.55, 5.95, 42, 0);
+    poly(ringPts, '#c5ced6', '#6b7680', 0.7);
+
+    gear3d(2.55, 3.85, 0, 0, 2.85, 2.15, 12, g.thSun, StHi, StLo, StFace, '#7a5a24');
+
+    const orbit = 4.85;
+    const planets = [];
+    for (let i = 0; i < GEAR.planets; i++) {
+      const a = g.thCarrier + i * 2 * PI / GEAR.planets;
+      planets.push({ a: a, y: orbit * Math.cos(a), z: orbit * Math.sin(a) });
+    }
+    planets.sort(function (A, B) { return (A.y + A.z) - (B.y + B.z); });
+    planets.forEach(function (pl) {
+      gear3d(2.75, 4.05, pl.y, pl.z, 2.25, 1.7, 12, g.thPlanetSpin, PlHi, PlLo, '#d5dce3', '#4b5563');
+    });
+
+    cyl(4.2, 7.6, 6.15, CarHi, CarLo, 0.9, 2 * PI + 0.35, 24);
+    disk(7.65, 6.15, '#8b9892', '#3f4a46');
+    for (let i = 0; i < 3; i++) {
+      const a = g.thCarrier + i * 2 * PI / 3;
+      const p = P(7.7, orbit * 0.62 * Math.cos(a), orbit * 0.62 * Math.sin(a));
+      const c = P(7.7, 0, 0);
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = '#5d6b66'; ctx.lineWidth = Math.max(2.4, S * 0.32); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2.6, S * 0.28), 0, 2 * PI);
+      ctx.fillStyle = '#c5d0cb'; ctx.fill();
+      ctx.strokeStyle = '#3f4a46'; ctx.stroke();
+    }
+    disk(7.75, 1.45, '#dfe6e2', '#3f4a46');
+
+    cutCyl(8.4, 12.6, 8.7, AlHi, AlLo);
+    cutAnnulus(12.65, 8.7, 3.15, AlFace, AlEdge);
+    sectionWall(8.4, 12.6, 3.15, 8.7, 0.18, Cut);
+    sectionWall(8.4, 12.6, 3.15, 8.7, 1.22, Cut2);
+    disk(12.75, 3.15, '#8b97a4', AlEdge);
+    cyl(12.6, 16.4, 2.05, '#eef1f4', '#7b8794');
+    disk(16.45, 2.05, '#e8edf2', AlEdge);
+    for (let i = 0; i < 6; i++) {
+      const a = g.thCarrier + i * PI / 3;
+      const p = P(16.5, 1.35 * Math.cos(a), 1.35 * Math.sin(a));
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.4, S * 0.12), 0, 2 * PI);
+      ctx.fillStyle = '#64748b'; ctx.fill();
+    }
+    const mark = P(16.55, 1.7 * Math.cos(g.thCarrier), 1.7 * Math.sin(g.thCarrier));
+    const oc = P(16.55, 0, 0);
+    ctx.beginPath(); ctx.moveTo(oc.x, oc.y); ctx.lineTo(mark.x, mark.y);
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6; ctx.stroke();
+
+    if (!compact) {
+      const rows = [
+        ['Ia / Ib / Ic', ia.toFixed(2) + '  ' + ib.toFixed(2) + '  ' + ic.toFixed(2) + ' A'],
+        ['n 电机', g.nSun.toFixed(0) + ' rpm'],
+        ['Te', lastTe.toFixed(3) + ' N·m'],
+        ['n 输出  8:1', g.nCarrier.toFixed(0) + ' rpm']
+      ];
+      ctx.fillStyle = 'rgba(248,250,252,0.72)';
+      roundSoft(ctx, 10, h - hudH + 6, w - 20, hudH - 12, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.stroke();
+      const colW = (w - 36) / 4;
+      rows.forEach(function (row, i) {
+        const x = 22 + i * colW;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(row[0], x, h - hudH + 14);
+        ctx.fillStyle = '#152033';
+        ctx.font = '600 12px "Segoe UI", sans-serif';
+        ctx.fillText(row[1], x, h - hudH + 28);
+      });
+    }
+  }
+
+  /* 右：内部剖析（简约双剖面） */
+  function drawMotorCut(canvas) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+
+    const g = gearState();
+    const ia = lastAbc.ia, ib = lastAbc.ib, ic = lastAbc.ic;
+    const iMax = Math.max(0.8, Math.abs(ia), Math.abs(ib), Math.abs(ic), Math.hypot(id, iq));
+
+    const y0 = h * 0.48;
+    const motorCx = w * 0.28;
+    const gearCx = w * 0.70;
+    const Rm = Math.min(w, h) * 0.30;
+    const Rg = Math.min(w, h) * 0.32;
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('电机', motorCx, 20);
+    ctx.fillText('减速器  8:1', gearCx, 20);
+
+    // shaft
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(motorCx + Rm * 0.25, y0);
+    ctx.lineTo(gearCx - Rg * 0.55, y0);
+    ctx.stroke();
+
+    // motor（浅色系）
+    {
+      const cx = motorCx, cy = y0, R = Rm;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, 2 * PI);
+      ctx.fillStyle = '#e8edf3';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.9, 0, 2 * PI);
+      ctx.arc(cx, cy, R * 0.62, 0, 2 * PI, true);
+      ctx.fillStyle = '#d0d8e2';
+      ctx.fill();
+
+      for (let sIdx = 0; sIdx < 12; sIdx++) {
+        const aMid = -PI / 2 + (sIdx / 12) * 2 * PI;
+        const gph = sIdx % 3;
+        const ph = gph === 0 ? { i: ia, c: '#2f6fed' }
+          : gph === 1 ? { i: ib, c: '#10b981' }
+          : { i: ic, c: '#f59e0b' };
+        const intensity = clamp(Math.abs(ph.i) / iMax, 0, 1);
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.84, aMid - 0.16, aMid + 0.16);
+        ctx.strokeStyle = ph.c;
+        ctx.globalAlpha = 0.2 + 0.7 * intensity;
+        ctx.lineWidth = R * 0.16;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * 2 * PI;
+        const pm = Math.cos(PP * (ang - g.thSun));
+        const mag = Math.abs(pm);
+        if (mag < 0.25) continue;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * R * 0.56, cy + Math.sin(ang) * R * 0.56);
+        ctx.lineTo(cx + Math.cos(ang) * R * 0.61, cy + Math.sin(ang) * R * 0.61);
+        ctx.strokeStyle = pm >= 0 ? 'rgba(225,29,72,0.35)' : 'rgba(59,130,246,0.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(g.thSun);
+      for (let p = 0; p < MOTOR.poles; p++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.54, (p * 2 * PI) / MOTOR.poles, ((p + 1) * 2 * PI) / MOTOR.poles);
+        ctx.arc(0, 0, R * 0.34, ((p + 1) * 2 * PI) / MOTOR.poles, (p * 2 * PI) / MOTOR.poles, true);
+        ctx.closePath();
+        ctx.fillStyle = (p % 2 === 0) ? '#e11d48' : '#3b82f6';
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.16, 0, 2 * PI);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.07, 0, 2 * PI);
+      ctx.fillStyle = '#fafbfc';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // gearbox（浅色系）
+    {
+      const cx = gearCx, cy = y0, R = Rg;
+      const rRingOut = R * 0.96;
+      const rRingIn = R * 0.78;
+      const rPlanet = R * 0.24;
+      const rSun = R * 0.17;
+      const orbit = (rRingIn + rSun) * 0.52;
+
+      drawGearTeeth(ctx, cx, cy, rRingOut, rRingIn, 36, 0, '#e2e8f0', '#94a3b8');
+      ctx.beginPath();
+      ctx.arc(cx, cy, rRingOut + 2, 0, 2 * PI);
+      ctx.arc(cx, cy, rRingOut, 0, 2 * PI, true);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fill();
+
+      for (let i = 0; i < GEAR.planets; i++) {
+        const a = g.thCarrier + (i * 2 * PI) / GEAR.planets;
+        const px = cx + Math.cos(a) * orbit;
+        const py = cy + Math.sin(a) * orbit;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        drawGearTeeth(ctx, px, py, rPlanet, rPlanet * 0.62, 12, g.thPlanetSpin, '#7dd3fc', '#0ea5e9');
+        ctx.beginPath();
+        ctx.arc(px, py, rPlanet * 0.25, 0, 2 * PI);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
+
+      drawGearTeeth(ctx, cx, cy, rSun, rSun * 0.58, 10, g.thSun, '#fbbf24', '#f59e0b');
+      ctx.beginPath();
+      ctx.arc(cx, cy, rSun * 0.28, 0, 2 * PI);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rSun * 0.12, 0, 2 * PI);
+      ctx.fillStyle = '#fafbfc';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(g.thSun) * rSun * 0.7, cy + Math.sin(g.thSun) * rSun * 0.7);
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('电机 ' + g.nSun.toFixed(0) + ' rpm', 14, h - 12);
+    ctx.textAlign = 'right';
+    ctx.fillText('输出 ' + g.nCarrier.toFixed(0) + ' rpm', w - 14, h - 12);
+  }
+
+
+  function drawVector(canvas) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = Math.min(w, h) * 0.34;
+
+    ctx.strokeStyle = '#e8ebef';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * PI); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - R - 6, cy); ctx.lineTo(cx + R + 6, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy - R - 6); ctx.lineTo(cx, cy + R + 6); ctx.stroke();
+
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText('α', cx + R + 8, cy + 4);
+    ctx.fillText('β', cx + 4, cy - R - 8);
+
+    const abc = dqToAbc(id, iq, foc.theta_e);
+    const iScale = R / 8;
+    const vScale = R / (foc.v_bus * 0.7 || 1);
+
+    function arrow(x1, y1, color, label) {
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x1, y1); ctx.stroke();
+      const ang = Math.atan2(y1 - cy, x1 - cx);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - 7 * Math.cos(ang - 0.35), y1 - 7 * Math.sin(ang - 0.35));
+      ctx.lineTo(x1 - 7 * Math.cos(ang + 0.35), y1 - 7 * Math.sin(ang + 0.35));
+      ctx.closePath(); ctx.fill();
+      ctx.fillText(label, x1 + 5, y1 - 3);
+    }
+
+    const th = foc.theta_e;
+    ctx.strokeStyle = '#94a3b8';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx - R * Math.cos(th), cy + R * Math.sin(th));
+    ctx.lineTo(cx + R * Math.cos(th), cy - R * Math.sin(th));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    arrow(cx + abc.ialpha * iScale, cy - abc.ibeta * iScale, '#059669', 'I');
+    arrow(cx + foc.v_alpha * vScale, cy - foc.v_beta * vScale, '#2563eb', 'V');
+  }
+
+  function svpwmSector(va, vb) {
+    let ang = Math.atan2(vb, va);
+    if (ang < 0) ang += 2 * PI;
+    return (Math.floor(ang / (PI / 3)) % 6) + 1;
+  }
+
+  function drawArrow(ctx, x0, y0, x1, y1, color, label) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - 8 * Math.cos(ang - 0.4), y1 - 8 * Math.sin(ang - 0.4));
+    ctx.lineTo(x1 - 8 * Math.cos(ang + 0.4), y1 - 8 * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fill();
+    if (label) {
+      ctx.font = '11px Segoe UI, sans-serif';
+      ctx.fillText(label, x1 + 6, y1 - 4);
+    }
+  }
+
+  function drawPlane(canvas, vx, vy, scaleHint, xlabel, ylabel, extras, meta) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+    meta = meta || {};
+    ctx.fillStyle = '#f6f8fb';
+    ctx.fillRect(0, 0, w, h);
+    const cx = w * 0.46, cy = h * 0.56;
+    const R = Math.min(w, h) * 0.32;
+    ctx.strokeStyle = '#e3ebf2';
+    ctx.lineWidth = 1;
+    for (let k = 1; k <= 3; k++) {
+      ctx.beginPath(); ctx.arc(cx, cy, R * k / 3, 0, 2 * PI); ctx.stroke();
+    }
+    ctx.strokeStyle = '#c5d0dc';
+    ctx.beginPath(); ctx.moveTo(cx - R - 16, cy); ctx.lineTo(cx + R + 22, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy + R + 16); ctx.lineTo(cx, cy - R - 22); ctx.stroke();
+    ctx.fillStyle = '#5b6b7c';
+    ctx.font = '650 12px Segoe UI, PingFang SC, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText((xlabel || 'α') + (meta.unit ? ' (' + meta.unit + ')' : ''), cx + R + 10, cy + 4);
+    ctx.fillText((ylabel || 'β') + (meta.unit ? ' (' + meta.unit + ')' : ''), cx + 6, cy - R - 10);
+    const mag0 = Math.hypot(vx, vy);
+    const lim = Math.max((scaleHint || 1) * 0.45, mag0 * 1.4, 0.8);
+    const scale = R / lim;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = 'rgba(59,111,240,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(cx + vx * scale, cy);
+    ctx.lineTo(cx + vx * scale, cy - vy * scale);
+    ctx.lineTo(cx, cy - vy * scale);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (extras) extras(ctx, cx, cy, R, scale);
+    const mag = Math.hypot(vx, vy);
+    drawArrow(ctx, cx, cy, cx + vx * scale, cy - vy * scale, '#2563eb', meta.vec || '');
+    if (meta.title) {
+      ctx.fillStyle = '#152033';
+      ctx.font = '650 13px Segoe UI, PingFang SC, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(meta.title, 14, 22);
+    }
+    const unit = meta.unit || '';
+    const box = [
+      (meta.xName || xlabel || 'α') + '  ' + vx.toFixed(3) + ' ' + unit,
+      (meta.yName || ylabel || 'β') + '  ' + vy.toFixed(3) + ' ' + unit,
+      '|' + (meta.vec || 'V') + '|  ' + mag.toFixed(3) + ' ' + unit
+    ];
+    ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+    let bw = 0;
+    box.forEach(function (line) { bw = Math.max(bw, ctx.measureText(line).width); });
+    const bx = w - 16 - (bw + 24), by = 10, bh = 16 + box.length * 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = '#e4eaf1';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, bw + 24, bh, 8) : ctx.rect(bx, by, bw + 24, bh);
+    ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    box.forEach(function (line, i) {
+      ctx.fillStyle = i === 2 ? '#2563eb' : '#3b4a5c';
+      ctx.font = (i === 2 ? '650 ' : '') + '11px Segoe UI, PingFang SC, sans-serif';
+      ctx.fillText(line, bx + 12, by + 16 + i * 18);
+    });
+  }
+
+  function drawSvpwm(canvas) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#f6f8fb';
+    ctx.fillRect(0, 0, w, h);
+    const cx = w * 0.46, cy = h * 0.56;
+    const R = Math.min(w, h) * 0.32;
+    const sector = svpwmSector(foc.v_alpha, foc.v_beta);
+    const vbus = foc.v_bus || 24;
+    const vAct = (2 / 3) * vbus;
+    const scale = R / Math.max(vAct, 1e-6);
+
+    ctx.strokeStyle = '#e3ebf2';
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, 2 * PI); ctx.stroke();
+    ctx.strokeStyle = '#c5d0dc';
+    ctx.beginPath(); ctx.moveTo(cx - R - 12, cy); ctx.lineTo(cx + R + 18, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy + R + 12); ctx.lineTo(cx, cy - R - 18); ctx.stroke();
+    ctx.fillStyle = '#5b6b7c';
+    ctx.font = '650 12px Segoe UI, PingFang SC, sans-serif';
+    ctx.fillText('α (V)', cx + R + 10, cy + 4);
+    ctx.fillText('β (V)', cx + 6, cy - R - 8);
+
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3;
+      const x = cx + Math.cos(a) * R;
+      const y = cy - Math.sin(a) * R;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(59,111,240,0.06)';
+    ctx.fill();
+    ctx.strokeStyle = '#8aa0b8';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    const i0 = sector - 1;
+    const i1 = sector % 6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(i0 * PI / 3) * R, cy - Math.sin(i0 * PI / 3) * R);
+    ctx.lineTo(cx + Math.cos(i1 * PI / 3) * R, cy - Math.sin(i1 * PI / 3) * R);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(59,111,240,0.18)';
+    ctx.fill();
+
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3;
+      drawArrow(ctx, cx, cy, cx + Math.cos(a) * R, cy - Math.sin(a) * R, '#94a3b8', 'V' + (i + 1));
+    }
+    const mag = Math.hypot(foc.v_alpha, foc.v_beta);
+    drawArrow(ctx, cx, cy, cx + foc.v_alpha * scale, cy - foc.v_beta * scale, '#2563eb', 'Vref');
+
+    ctx.fillStyle = '#152033';
+    ctx.font = '650 13px Segoe UI, PingFang SC, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('空间电压矢量  SVPWM', 14, 22);
+
+    const lines = [
+      '当前扇区  ' + sector,
+      '|Vref|  ' + mag.toFixed(2) + ' V',
+      'Da  ' + (foc.duty_a * 100).toFixed(1) + ' %',
+      'Db  ' + (foc.duty_b * 100).toFixed(1) + ' %',
+      'Dc  ' + (foc.duty_c * 100).toFixed(1) + ' %'
+    ];
+    ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+    let bw = 0;
+    lines.forEach(function (line) { bw = Math.max(bw, ctx.measureText(line).width); });
+    const bx = w - 16 - (bw + 24), by = 10, bh = 12 + lines.length * 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = '#e4eaf1';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, bw + 24, bh, 8) : ctx.rect(bx, by, bw + 24, bh);
+    ctx.fill(); ctx.stroke();
+    ctx.textBaseline = 'middle';
+    lines.forEach(function (line, i) {
+      ctx.fillStyle = i === 0 ? '#2563eb' : '#3b4a5c';
+      ctx.font = (i === 0 ? '650 ' : '') + '11px Segoe UI, PingFang SC, sans-serif';
+      ctx.fillText(line, bx + 12, by + 14 + i * 18);
+    });
+  }
+
+  function drawPwmCarrier(canvas) {
+    const s = setupCanvas(canvas);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#f6f8fb';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#152033';
+    ctx.font = '650 13px Segoe UI, PingFang SC, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('三角载波比较  →  桥臂开关', 14, 22);
+    const duties = [
+      { d: foc.duty_a, c: '#2f6fed', n: 'A 相' },
+      { d: foc.duty_b, c: '#0f9f6e', n: 'B 相' },
+      { d: foc.duty_c, c: '#e0891a', n: 'C 相' }
+    ];
+    const padL = 58, padR = 12;
+    const top = 32;
+    const rowH = (h - top - 18) / 3;
+    const periods = 2;
+    duties.forEach(function (ph, i) {
+      const y0 = top + i * rowH;
+      const yHi = y0 + 16;
+      const yLo = y0 + rowH - 14;
+      ctx.fillStyle = ph.c;
+      ctx.font = '650 11px Segoe UI, PingFang SC, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(ph.n, 10, y0 + 14);
+      ctx.fillStyle = '#7b8c9e';
+      ctx.font = '11px Segoe UI, sans-serif';
+      ctx.fillText((ph.d * 100).toFixed(1) + '%', 10, y0 + 28);
+      ctx.fillStyle = '#9aa8b6';
+      ctx.font = '10px Segoe UI, PingFang SC, sans-serif';
+      ctx.fillText('高', padL - 16, yHi + 3);
+      ctx.fillText('低', padL - 16, yLo + 3);
+
+      ctx.beginPath();
+      for (let x = padL; x <= w - padR; x++) {
+        const u = (x - padL) / Math.max(1, w - padL - padR);
+        const phase = (u * periods) % 1;
+        const tri = 1 - Math.abs(2 * phase - 1);
+        const y = yLo - tri * (yLo - yHi);
+        if (x === padL) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(148,163,184,0.7)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let x = padL; x <= w - padR; x++) {
+        const u = (x - padL) / Math.max(1, w - padL - padR);
+        const phase = (u * periods) % 1;
+        const tri = 1 - Math.abs(2 * phase - 1);
+        const on = ph.d >= tri;
+        const y = on ? yHi : yLo;
+        if (x === padL) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = ph.c;
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+      const yDuty = yLo - ph.d * (yLo - yHi);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = ph.c;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, yDuty);
+      ctx.lineTo(w - padR, yDuty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  function updateFlowLive() {
+    const set = function (id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set('live_abc', 'Ia ' + lastAbc.ia.toFixed(2) + ' A');
+    set('live_clarke', '|Iαβ| ' + Math.hypot(foc.i_alpha, foc.i_beta).toFixed(2) + ' A');
+    set('live_park', 'Iq ' + foc.i_q.toFixed(2) + ' A');
+    set('live_pi', 'Vq ' + foc.v_q.toFixed(2) + ' V');
+    set('live_spd', n_cmd.toFixed(0) + ' rpm');
+    set('live_pos', th_cmd_deg.toFixed(0) + '°');
+    set('live_imp', te_cmd.toFixed(3) + ' N·m');
+    set('live_adm', n_cmd.toFixed(0) + ' rpm');
+    set('live_invpark', '|Vαβ| ' + Math.hypot(foc.v_alpha, foc.v_beta).toFixed(2) + ' V');
+    set('live_svpwm', '扇区 ' + svpwmSector(foc.v_alpha, foc.v_beta));
+    set('live_pwm', 'Da ' + (foc.duty_a * 100).toFixed(0) + '%');
+    set('live_feedback', lastNrpm.toFixed(0) + ' rpm');
+  }
+
+  function renderStepMetrics() {
+    const el = document.getElementById('stepMetrics');
+    if (!el) return;
+    const thDeg = (foc.theta_e * 180 / PI).toFixed(1);
+    const map = {
+      abc: 'Ia <b>' + lastAbc.ia.toFixed(3) + '</b> A　Ib <b>' + lastAbc.ib.toFixed(3) +
+        '</b> A　Ic <b>' + lastAbc.ic.toFixed(3) + '</b> A',
+      clarke: 'iα <b>' + foc.i_alpha.toFixed(3) + '</b> A　iβ <b>' + foc.i_beta.toFixed(3) +
+        '</b> A　|I| <b>' + Math.hypot(foc.i_alpha, foc.i_beta).toFixed(3) + '</b> A',
+      park: 'θe <b>' + thDeg + '</b>°　Id <b>' + foc.i_d.toFixed(3) +
+        '</b> A　Iq <b>' + foc.i_q.toFixed(3) + '</b> A　Iq* <b>' + foc.iq_ref.toFixed(3) + '</b> A',
+      pi: 'Id* <b>' + foc.id_ref.toFixed(3) + '</b>　Iq* <b>' + foc.iq_ref.toFixed(3) +
+        '</b> A　Vd <b>' + foc.v_d.toFixed(3) + '</b> V　Vq <b>' + foc.v_q.toFixed(3) + '</b> V',
+      loopSpeed: 'n* <b>' + n_cmd.toFixed(1) + '</b> rpm　n <b>' + lastNrpm.toFixed(1) +
+        '</b> rpm　Iq* <b>' + foc.iq_ref.toFixed(3) + '</b> A',
+      loopPos: 'θ* <b>' + th_cmd_deg.toFixed(1) + '</b>°　θm <b>' +
+        (theta_m * 180 / PI).toFixed(1) + '</b>°　n* <b>' + n_cmd.toFixed(1) + '</b> rpm',
+      loopImp: 'θ* <b>' + th_cmd_deg.toFixed(1) + '</b>°　θm <b>' +
+        (theta_m * 180 / PI).toFixed(1) + '</b>°　Te* <b>' + te_cmd.toFixed(3) + '</b> N·m',
+      loopAdm: 'ωv <b>' + n_cmd.toFixed(1) + '</b> rpm　n <b>' + lastNrpm.toFixed(1) +
+        '</b> rpm　θv <b>' + (theta_v * 180 / PI).toFixed(1) + '</b>°',
+      invpark: 'Vd <b>' + foc.v_d.toFixed(3) + '</b> V　Vq <b>' + foc.v_q.toFixed(3) +
+        '</b> V　Vα <b>' + foc.v_alpha.toFixed(3) + '</b> V　Vβ <b>' + foc.v_beta.toFixed(3) + '</b> V',
+      svpwm: '扇区 <b>' + svpwmSector(foc.v_alpha, foc.v_beta) +
+        '</b>　Da <b>' + (foc.duty_a * 100).toFixed(1) +
+        '</b>%　Db <b>' + (foc.duty_b * 100).toFixed(1) +
+        '</b>%　Dc <b>' + (foc.duty_c * 100).toFixed(1) + '</b>%',
+      pwm: 'Da <b>' + (foc.duty_a * 100).toFixed(1) + '</b>%　Db <b>' +
+        (foc.duty_b * 100).toFixed(1) + '</b>%　Dc <b>' + (foc.duty_c * 100).toFixed(1) +
+        '</b>%　Vbus <b>' + foc.v_bus.toFixed(1) + '</b> V',
+      feedback: 'n <b>' + lastNrpm.toFixed(1) + '</b> rpm　θm <b>' +
+        (theta_m * 180 / PI).toFixed(1) + '</b>°　Te <b>' + lastTe.toFixed(3) +
+        '</b> N·m　θe <b>' + thDeg + '</b>°'
+    };
+    el.innerHTML = map[currentStep] || '';
+  }
+
+  function safeDraw(fn) {
+    try { fn(); } catch (err) { console.error(err); }
+  }
+
+  function drawFlowMotor() {
+    const cap = document.getElementById('flowMotorCap');
+    if (cap) cap.textContent = lastNrpm.toFixed(0) + ' rpm';
+    const set = function (id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set('fm_iq', foc.i_q.toFixed(2));
+    set('fm_da', (foc.duty_a * 100).toFixed(0));
+    set('fm_n', lastNrpm.toFixed(0));
+    set('fm_th', (foc.theta_e * 180 / PI).toFixed(1));
+    set('fm_te', lastTe.toFixed(3));
+    safeDraw(function () {
+      drawMotorMechanical(document.getElementById('plotMotorFlow'), { compact: true });
+    });
+  }
+
+  function render() {
+    updateFlowLive();
+    if (!vizOpen) {
+      if ((++wireTick % 20) === 0) drawFlowWires();
+      drawFlowMotor();
+      return;
+    }
+    const c1 = document.getElementById('plotStep');
+    const c2 = document.getElementById('plotStep2');
+    const card2 = document.getElementById('plotCard2');
+    const show2 = currentStep === 'clarke' || currentStep === 'park' ||
+      currentStep === 'pi' || currentStep === 'invpark' || currentStep === 'pwm' ||
+      currentStep === 'feedback' || currentStep === 'loopSpeed' ||
+      currentStep === 'loopPos' || currentStep === 'loopImp' || currentStep === 'loopAdm';
+    c2.classList.toggle('hidden', !show2);
+    if (card2) card2.classList.toggle('hidden', !show2);
+    renderStepMetrics();
+    const capEl = document.getElementById('motorLiveCap');
+    if (capEl) {
+      const tag = (STEPS[currentStep] && STEPS[currentStep].motor) || 'QDD · 8:1';
+      capEl.textContent = tag + ' · ' + lastNrpm.toFixed(0) + ' rpm';
+    }
+
+    safeDraw(function () {
+      if (currentStep === 'abc') {
+        drawSeries(c1, [
+          { y: hist.ia, color: '#2563eb', name: 'Ia' },
+          { y: hist.ib, color: '#059669', name: 'Ib' },
+          { y: hist.ic, color: '#d97706', name: 'Ic' }
+        ], { title: '三相电流波形', yUnit: 'A' });
+      } else if (currentStep === 'clarke') {
+        drawPlane(c1, foc.i_alpha, foc.i_beta, 8, 'α', 'β', function (ctx, cx, cy, R) {
+          const thA = 0, thB = 2 * PI / 3, thC = 4 * PI / 3;
+          [[thA, '#2563eb', 'a 轴'], [thB, '#059669', 'b 轴'], [thC, '#d97706', 'c 轴']].forEach(function (ph) {
+            ctx.strokeStyle = ph[1];
+            ctx.globalAlpha = 0.35;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(ph[0]) * R, cy - Math.sin(ph[0]) * R);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = ph[1];
+            ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+            ctx.fillText(ph[2], cx + Math.cos(ph[0]) * (R * 0.78), cy - Math.sin(ph[0]) * (R * 0.78));
+          });
+        }, { title: 'αβ 静止坐标系', unit: 'A', vec: 'Iαβ', xName: 'iα', yName: 'iβ' });
+        drawSeries(c2, [
+          { y: hist.ialpha, color: '#2563eb', name: 'iα' },
+          { y: hist.ibeta, color: '#d97706', name: 'iβ' }
+        ], { title: 'αβ 电流波形', yUnit: 'A' });
+      } else if (currentStep === 'park') {
+        drawPlane(c1, foc.i_d, foc.i_q, 8, 'd', 'q', function (ctx, cx, cy, R, scale) {
+          drawArrow(ctx, cx, cy, cx + foc.id_ref * scale, cy - foc.iq_ref * scale, '#94a3b8', 'I*');
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.beginPath();
+          const th = foc.theta_e;
+          ctx.moveTo(cx - R * Math.cos(th), cy + R * Math.sin(th));
+          ctx.lineTo(cx + R * Math.cos(th), cy - R * Math.sin(th));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+          ctx.fillText('转子 d 轴', cx + Math.cos(th) * (R + 10), cy - Math.sin(th) * (R + 10));
+        }, { title: 'dq 同步坐标系', unit: 'A', vec: 'Idq', xName: 'Id', yName: 'Iq' });
+        drawSeries(c2, [
+          { y: hist.idr, color: '#2563eb', alpha: 0.35, width: 1.2, name: 'Id*', dash: [5, 4] },
+          { y: hist.id, color: '#2563eb', name: 'Id' },
+          { y: hist.iqr, color: '#7c3aed', alpha: 0.35, width: 1.2, name: 'Iq*', dash: [5, 4] },
+          { y: hist.iq, color: '#7c3aed', name: 'Iq' }
+        ], { title: 'dq 电流跟踪', yUnit: 'A' });
+      } else if (currentStep === 'pi') {
+        drawSeries(c1, [
+          { y: hist.iqr, color: '#7c3aed', alpha: 0.35, width: 1.2, name: 'Iq*', dash: [5, 4] },
+          { y: hist.iq, color: '#7c3aed', name: 'Iq' },
+          { y: hist.id, color: '#2563eb', name: 'Id' }
+        ], { title: '电流环跟踪', yUnit: 'A' });
+        drawSeries(c2, [
+          { y: hist.vd, color: '#2563eb', name: 'Vd' },
+          { y: hist.vq, color: '#d97706', name: 'Vq' }
+        ], { title: 'PI 输出电压', yUnit: 'V' });
+      } else if (currentStep === 'loopSpeed') {
+        drawSeries(c1, [
+          { y: hist.nr, color: '#2563eb', alpha: 0.35, width: 1.2, name: 'n*', dash: [5, 4] },
+          { y: hist.n, color: '#2563eb', name: 'n' }
+        ], { title: '速度环跟踪', yUnit: 'rpm' });
+        drawSeries(c2, [
+          { y: hist.iqr, color: '#7c3aed', alpha: 0.35, width: 1.2, name: 'Iq*', dash: [5, 4] },
+          { y: hist.iq, color: '#7c3aed', name: 'Iq' }
+        ], { title: '速度环输出 Iq*', yUnit: 'A' });
+      } else if (currentStep === 'loopPos') {
+        drawSeries(c1, [
+          { y: hist.thr, color: '#d97706', alpha: 0.35, width: 1.2, name: 'θ*', dash: [5, 4] },
+          { y: hist.th, color: '#d97706', name: 'θm' }
+        ], { title: '位置环跟踪', yUnit: '°' });
+        drawSeries(c2, [
+          { y: hist.nr, color: '#2563eb', alpha: 0.35, width: 1.2, name: 'n*', dash: [5, 4] },
+          { y: hist.n, color: '#2563eb', name: 'n' }
+        ], { title: '位置环输出 n*', yUnit: 'rpm' });
+      } else if (currentStep === 'loopImp') {
+        drawSeries(c1, [
+          { y: hist.ter, color: '#059669', alpha: 0.35, width: 1.2, name: 'Te*', dash: [5, 4] },
+          { y: hist.te, color: '#059669', name: 'Te' }
+        ], { title: '阻抗环力矩', yUnit: 'N·m' });
+        drawSeries(c2, [
+          { y: hist.thr, color: '#d97706', alpha: 0.35, width: 1.2, name: 'θ*', dash: [5, 4] },
+          { y: hist.th, color: '#d97706', name: 'θm' }
+        ], { title: '位置响应', yUnit: '°' });
+      } else if (currentStep === 'loopAdm') {
+        drawSeries(c1, [
+          { y: hist.nr, color: '#2563eb', alpha: 0.35, width: 1.2, name: 'ωv', dash: [5, 4] },
+          { y: hist.n, color: '#2563eb', name: 'n' }
+        ], { title: '导纳虚拟速度跟踪', yUnit: 'rpm' });
+        drawSeries(c2, [
+          { y: hist.thr, color: '#d97706', alpha: 0.35, width: 1.2, name: 'θv', dash: [5, 4] },
+          { y: hist.th, color: '#d97706', name: 'θm' }
+        ], { title: '虚拟 / 实际角度', yUnit: '°' });
+      } else if (currentStep === 'invpark') {
+        drawPlane(c1, foc.v_alpha, foc.v_beta, foc.v_bus * 0.7 || 1, 'α', 'β', function (ctx, cx, cy, R) {
+          const th = foc.theta_e;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.moveTo(cx - R * Math.cos(th), cy + R * Math.sin(th));
+          ctx.lineTo(cx + R * Math.cos(th), cy - Math.sin(th) * R);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px Segoe UI, PingFang SC, sans-serif';
+          ctx.fillText('d 轴', cx + Math.cos(th) * (R + 10), cy - Math.sin(th) * (R + 10));
+        }, { title: 'αβ 电压矢量', unit: 'V', vec: 'Vαβ', xName: 'Vα', yName: 'Vβ' });
+        drawSeries(c2, [
+          { y: hist.valpha, color: '#2563eb', name: 'Vα' },
+          { y: hist.vbeta, color: '#d97706', name: 'Vβ' }
+        ], { title: 'αβ 电压波形', yUnit: 'V' });
+      } else if (currentStep === 'svpwm') {
+        drawSvpwm(c1);
+      } else if (currentStep === 'pwm') {
+        drawSeries(c1, [
+          { y: hist.da, color: '#2563eb', name: 'Da', scale: 100 },
+          { y: hist.db, color: '#059669', name: 'Db', scale: 100 },
+          { y: hist.dc, color: '#d97706', name: 'Dc', scale: 100 }
+        ], { title: '三相占空比', yUnit: '%', yMin: 0, yMax: 100 });
+        drawPwmCarrier(c2);
+      } else {
+        drawSeries(c1, [
+          { y: hist.nr, color: '#2563eb', alpha: 0.35, width: 1.2, name: 'n*', dash: [5, 4] },
+          { y: hist.n, color: '#2563eb', name: 'n' }
+        ], { title: '电机转速', yUnit: 'rpm' });
+        drawSeries(c2, [
+          { y: hist.thr, color: '#d97706', alpha: 0.35, width: 1.2, name: 'θ*', dash: [5, 4] },
+          { y: hist.th, color: '#d97706', name: 'θm' }
+        ], { title: '机械角度', yUnit: '°' });
+        safeDraw(function () { drawMotorCut(document.getElementById('plotMotorCut')); });
+      }
+      safeDraw(function () { drawMotorMechanical(document.getElementById('plotMotorLive')); });
+    });
+  }
+
+  const STEPS_PER_FRAME = 8;
+  function frame() {
+    if (running) {
+      for (let i = 0; i < STEPS_PER_FRAME; i++) simStep();
+    } else {
+      readUI();
+      updateMotorHud();
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  document.querySelectorAll('.mode').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setMode(btn.getAttribute('data-mode'));
+    });
+  });
+  function drawFlowWires() {
+    const stage = document.getElementById('flowTrack');
+    const svg = document.getElementById('flowWires');
+    if (!stage || !svg) return;
+    const sr = stage.getBoundingClientRect();
+    const W = Math.max(1, stage.offsetWidth);
+    const H = Math.max(1, stage.offsetHeight);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('width', String(W));
+    svg.setAttribute('height', String(H));
+    svg.style.width = W + 'px';
+    svg.style.height = H + 'px';
+
+    function portXY(step, which) {
+      const blk = document.querySelector('.sl-block[data-step="' + step + '"]');
+      if (!blk || blk.classList.contains('hidden')) return null;
+      const p = blk.querySelector('.port.' + which);
+      if (!p || p.style.display === 'none') return null;
+      const r = p.getBoundingClientRect();
+      if (r.width < 1 && r.height < 1) return null;
+      return {
+        x: r.left + r.width / 2 - sr.left,
+        y: r.top + r.height / 2 - sr.top
+      };
+    }
+
+    const links = [
+      ['abc', 'clarke', 'h', 'i_abc'],
+      ['clarke', 'park', 'h', 'iαβ'],
+      ['park', 'pi', 'h', 'id, iq'],
+      ['pi', 'invpark', 'v', 'vd, vq'],
+      ['invpark', 'svpwm', 'h', 'vαβ'],
+      ['svpwm', 'pwm', 'h', 'T0 T1 T2'],
+      ['pwm', 'feedback', 'h', 'PWM'],
+      ['feedback', 'abc', 'v', 'θe, n']
+    ];
+    if (mode === 'speed' || mode === 'position' || mode === 'admittance') {
+      links.push(['loopSpeed', 'pi', 'v', 'Iq*', 'out', 'in-ref']);
+    }
+    if (mode === 'position') links.push(['loopPos', 'loopSpeed', 'v', 'n*']);
+    if (mode === 'impedance') links.push(['loopImp', 'pi', 'v', 'Iq*', 'out', 'in-ref']);
+    if (mode === 'admittance') links.push(['loopAdm', 'loopSpeed', 'v', 'ωv']);
+
+    let html = '<defs><marker id="slArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#93a4b8"/></marker></defs>';
+    links.forEach(function (L) {
+      const a = portXY(L[0], L[4] || 'out');
+      const b = portXY(L[1], L[5] || 'in');
+      if (!a || !b) return;
+      let d, lx, ly;
+      if (L[2] === 'v') {
+        const my = (a.y + b.y) / 2;
+        d = 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) +
+          ' V' + my.toFixed(1) +
+          ' H' + b.x.toFixed(1) +
+          ' V' + b.y.toFixed(1);
+        lx = (a.x + b.x) / 2 + 18;
+        ly = my + 4;
+      } else {
+        const mx = (a.x + b.x) / 2;
+        d = 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) +
+          ' H' + mx.toFixed(1) +
+          ' V' + b.y.toFixed(1) +
+          ' H' + b.x.toFixed(1);
+        lx = mx;
+        ly = Math.min(a.y, b.y) - 12;
+      }
+      html += '<path d="' + d + '" fill="none" stroke="#93a4b8" stroke-width="1.7" marker-end="url(#slArr)"/>';
+      const room = L[2] === 'v' ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
+      if (room > 54) {
+        html += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) +
+          '" text-anchor="middle" font-size="10" font-family="Segoe UI, PingFang SC, sans-serif" fill="#7b8c9e" stroke="#eef2f7" stroke-width="4" paint-order="stroke">' + L[3] + '</text>';
+      }
+    });
+    svg.innerHTML = html;
+  }
+
+  document.querySelectorAll('.flow-node').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openViz(btn.getAttribute('data-step'));
+    });
+  });
+  document.querySelectorAll('.sl-lib-item[data-step]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      let step = btn.getAttribute('data-step');
+      if (step === 'pi') step = OUTER_LOOP[mode] || 'pi';
+      openViz(step);
+    });
+  });
+  document.getElementById('vizClose').addEventListener('click', closeViz);
+  document.getElementById('vizModal').addEventListener('click', function (e) {
+    if (e.target === this) closeViz();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && vizOpen) closeViz();
+  });
+
+  function setRunning(on) {
+    running = !!on;
+    ['btnPlay', 'btnFlowPlay'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = running ? '暂停' : '运行';
+      el.classList.toggle('on', running);
+    });
+    const bar = document.getElementById('barRun');
+    if (bar) bar.textContent = running ? '运行中' : '已暂停';
+  }
+
+  function resetSim() {
+    focReset(foc);
+    piReset(piSpeed);
+    piReset(piPos);
+    id = iq = 0;
+    t = 0;
+    theta_m = 0;
+    omega_m = 0;
+    theta_v = 0;
+    omega_v = 0;
+    lastAbc = { ia: 0, ib: 0, ic: 0, ialpha: 0, ibeta: 0 };
+    lastTe = 0;
+    lastNrpm = 0;
+    hist = emptyHist();
+    setRunning(false);
+    updateMotorHud();
+    updateFlowLive();
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', function () {
+    setRunning(!running);
+  });
+  document.getElementById('btnFlowPlay').addEventListener('click', function () {
+    setRunning(!running);
+  });
+  document.getElementById('btnReset').addEventListener('click', resetSim);
+  document.getElementById('btnFlowReset').addEventListener('click', resetSim);
+  document.getElementById('btnStep').addEventListener('click', function () {
+    setRunning(false);
+    simStep();
+  });
+
+  window.addEventListener('resize', function () {
+    drawFlowWires();
+    render();
+  });
+  const flowCanvas = document.getElementById('flowCanvas');
+  if (flowCanvas) flowCanvas.addEventListener('scroll', drawFlowWires);
+  const flowMotorCard = document.getElementById('flowMotorCard');
+  if (flowMotorCard) {
+    flowMotorCard.addEventListener('click', function () {
+      openViz('feedback');
+    });
+  }
+  wireCtrlInputs();
+  setMode('torque');
+  readUI();
+  requestAnimationFrame(function () {
+    drawFlowWires();
+    frame();
+  });
+})();
+  </script>
+</body>
+</html>
